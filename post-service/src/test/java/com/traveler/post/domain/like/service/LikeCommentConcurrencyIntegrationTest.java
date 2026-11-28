@@ -304,7 +304,7 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
         String payload = null;
         while (System.currentTimeMillis() < deadline && payload == null) {
             payload = jdbcTemplate.query(
-                    "SELECT payload FROM outbox WHERE aggregate_id = ? AND payload LIKE '%syncedAt%' "
+                    "SELECT payload FROM outbox_post WHERE aggregate_id = ? AND payload LIKE '%syncedAt%' "
                             + "ORDER BY id DESC LIMIT 1",
                     rs -> rs.next() ? rs.getString(1) : null, postId);
             if (payload == null) {
@@ -320,12 +320,12 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
         Long postId = savePost();
         likeService.addLike(new LikeRequest.AddDTO(postId), 1L);
         jdbcTemplate.update("UPDATE post SET is_deleted = true, deleted_at = NOW() WHERE id = ?", postId);
-        long lastOutboxId = jdbcTemplate.queryForObject("SELECT COALESCE(MAX(id), 0) FROM outbox", Long.class);
+        long lastOutboxId = jdbcTemplate.queryForObject("SELECT COALESCE(MAX(id), 0) FROM outbox_post", Long.class);
 
         adminPostService.restorePost(postId);
 
         assertThat(jdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM outbox WHERE id > ? AND aggregate_id = ? AND event_type = 'CREATED'",
+                        "SELECT COUNT(*) FROM outbox_post WHERE id > ? AND aggregate_id = ? AND event_type = 'CREATED'",
                         Long.class,
                         lastOutboxId,
                         postId))
@@ -334,7 +334,7 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
         String payload = null;
         while (System.currentTimeMillis() < deadline && payload == null) {
             payload = jdbcTemplate.query(
-                    "SELECT payload FROM outbox WHERE id > ? AND aggregate_id = ? AND payload LIKE '%syncedAt%' "
+                    "SELECT payload FROM outbox_post WHERE id > ? AND aggregate_id = ? AND payload LIKE '%syncedAt%' "
                             + "ORDER BY id DESC LIMIT 1",
                     rs -> rs.next() ? rs.getString(1) : null, lastOutboxId, postId);
             if (payload == null) {
@@ -409,7 +409,7 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
     // 게시글 통계 이벤트(STAT_UPDATED)는 게시글 ID를 키로 outbox에 쌓인다
     private String lastStatPayload(Long postId) {
         return jdbcTemplate.queryForObject(
-                "SELECT payload FROM outbox WHERE aggregate_id = ? AND payload LIKE '%syncedAt%' ORDER BY id DESC LIMIT 1",
+                "SELECT payload FROM outbox_post WHERE aggregate_id = ? AND payload LIKE '%syncedAt%' ORDER BY id DESC LIMIT 1",
                 String.class, postId);
     }
 

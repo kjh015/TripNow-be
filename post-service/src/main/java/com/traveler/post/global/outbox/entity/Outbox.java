@@ -23,6 +23,7 @@ import lombok.experimental.SuperBuilder;
 // 상태별 건수(OutboxMetrics), 재시도 대상 조회(status), SENT 정리(status + sent_at)가 함께 사용
 // 재시도 대상 조회(FAILED + next_retry_at)는 idx_outbox_status_next_retry_at을 사용
 @Table(
+        name = "outbox_post",
         indexes = {
             @Index(name = "idx_outbox_status_sent_at", columnList = "status, sent_at"),
             @Index(name = "idx_outbox_status_next_retry_at", columnList = "status, next_retry_at")

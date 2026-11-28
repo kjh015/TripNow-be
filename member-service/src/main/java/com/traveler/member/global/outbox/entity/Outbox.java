@@ -20,7 +20,9 @@ import lombok.experimental.SuperBuilder;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 // 상태별 건수(OutboxMetrics), 재시도 대상 조회(status), SENT 정리(status + sent_at)가 함께 사용
-@Table(indexes = {@Index(name = "idx_outbox_status_sent_at", columnList = "status, sent_at")})
+@Table(
+        name = "outbox_member",
+        indexes = {@Index(name = "idx_outbox_status_sent_at", columnList = "status, sent_at")})
 public class Outbox extends BaseEntity {
 
     @Column(unique = true, nullable = false, length = 36)

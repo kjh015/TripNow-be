@@ -206,7 +206,7 @@ class MemberEventConsumerIntegrationTest extends IntegrationTestSupport {
     }
 
     private long lastOutboxId() {
-        return jdbcTemplate.queryForObject("SELECT COALESCE(MAX(id), 0) FROM outbox", Long.class);
+        return jdbcTemplate.queryForObject("SELECT COALESCE(MAX(id), 0) FROM outbox_post", Long.class);
     }
 
     private long contentDeletedCount(long afterId, long memberId) {
@@ -215,7 +215,7 @@ class MemberEventConsumerIntegrationTest extends IntegrationTestSupport {
 
     private String outboxPayload(long afterId, String topic, Long aggregateId) {
         return jdbcTemplate.queryForObject(
-                "SELECT payload FROM outbox WHERE id > ? AND topic = ? AND aggregate_id = ?",
+                "SELECT payload FROM outbox_post WHERE id > ? AND topic = ? AND aggregate_id = ?",
                 String.class,
                 afterId,
                 topic,
@@ -224,7 +224,7 @@ class MemberEventConsumerIntegrationTest extends IntegrationTestSupport {
 
     private long outboxCount(long afterId, String topic, Long aggregateId, String eventType) {
         return jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM outbox WHERE id > ? AND topic = ? AND aggregate_id = ? AND event_type = ?",
+                "SELECT COUNT(*) FROM outbox_post WHERE id > ? AND topic = ? AND aggregate_id = ? AND event_type = ?",
                 Long.class,
                 afterId,
                 topic,

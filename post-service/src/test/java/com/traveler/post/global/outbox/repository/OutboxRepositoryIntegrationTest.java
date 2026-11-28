@@ -79,7 +79,8 @@ class OutboxRepositoryIntegrationTest extends IntegrationTestSupport {
                 .retryCount(retryCount)
                 .build());
         // created_at은 Auditing이 채우므로 직접 바꾼다. next_retry_at도 엔티티 메서드 대신 값으로 정한다
-        em.createNativeQuery("UPDATE outbox SET created_at = :createdAt, next_retry_at = :nextRetryAt WHERE id = :id")
+        em.createNativeQuery(
+                        "UPDATE outbox_post SET created_at = :createdAt, next_retry_at = :nextRetryAt WHERE id = :id")
                 .setParameter("createdAt", createdAt.truncatedTo(ChronoUnit.MICROS))
                 .setParameter("nextRetryAt", nextRetryAt == null ? null : nextRetryAt.truncatedTo(ChronoUnit.MICROS))
                 .setParameter("id", outbox.getId())
