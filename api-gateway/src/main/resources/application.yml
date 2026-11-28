@@ -1,12 +1,27 @@
 server:
   port: 8000
 
+# actuator를 관리 포트로 분리한다. ALB 대상 그룹에는 서비스 포트(8000)만 등록되어 외부 요청이 actuator에 닿지 않는다
+management:
+  server:
+    port: 8090
+  endpoint:
+    health:
+      probes:
+        # liveness·readiness를 서비스 포트의 /livez·/readyz에도 노출한다. ALB·ECS 헬스체크가 이 경로를 쓴다
+        add-additional-paths: true
+
 spring:
   application:
     name: api-gateway
 
   config:
-    import: optional:file:api-gateway/.env[.properties]
+    import:
+      - optional:file:api-gateway/.env[.properties]
+      # 공통 로깅 설정 (common/support/logging)
+      - classpath:logging.yml
+      # 공통 모니터링 설정 (common/support/monitoring)
+      - classpath:monitoring.yml
 
   data:
     redis:
@@ -20,6 +35,10 @@ spring:
     resources:
       add-mappings: true
 
+  # 리액티브 체인의 연산자마다 Reactor Context의 trace를 ThreadLocal(MDC)로 복원해 로그에 traceId가 찍히게 한다
+  reactor:
+    context-propagation: auto
+
   cloud:
     loadbalancer:
       cache:
@@ -32,73 +51,82 @@ spring:
           predicates:
             - Path=/api/v1/members
             - Method=POST
+          filters:
+            - RateLimitFilter=signup
+
+        - id: web-api-service-login
+          uri: lb://web-api-service
+          predicates:
+            - Path=/api/v1/auth/login
+          filters:
+            - RateLimitFilter=login
 
         - id: web-api-service-search-me
           uri: lb://web-api-service
           predicates:
             - Path=/api/v1/search/*/me
           filters:
-            - name: JwtAuthenticationFilter
+            - JwtAuthenticationFilter
+            - RateLimitFilter=search
+
+        - id: web-api-service-search
+          uri: lb://web-api-service
+          predicates:
+            - Path=/api/v1/search/**
+          filters:
+            - RateLimitFilter=search
 
         - id: web-api-service-guest
           uri: lb://web-api-service
           predicates:
-            - Path=/api/v1/search/**, /api/v1/web-api/v3/api-docs/**, /api/v1/rankings/live,
-              /api/v1/auth/login, /api/v1/auth/tokens/refresh, /api/v1/auth/oauth2/**,
+            - Path=/api/v1/web-api/v3/api-docs/**, /api/v1/rankings/live,
+              /api/v1/auth/tokens/refresh, /api/v1/auth/oauth2/**,
               /login/oauth2/code/**, /api/v1/members/availability/**
+
+        # 게시글·댓글·좋아요 쓰기. 조회(GET)는 web-api-service-user로 간다
+        - id: web-api-service-write
+          uri: lb://web-api-service
+          predicates:
+            - Path=/api/v1/posts/**, /api/v1/comments/**, /api/v1/likes/**
+            - Method=POST, PATCH, DELETE
+          filters:
+            - JwtAuthenticationFilter
+            # 인증 필터 뒤에 둬야 사용자 기준(write 정책)으로 센다
+            - RateLimitFilter=write
 
         - id: web-api-service-user
           uri: lb://web-api-service
           predicates:
             - Path=/api/v1/posts/**, /api/v1/comments/**, /api/v1/likes/**, /api/v1/members/**, /api/v1/auth/**
           filters:
-            - name: JwtAuthenticationFilter
+            - JwtAuthenticationFilter
 
         - id: web-api-service-admin
           uri: lb://web-api-service
           predicates:
             - Path=/api/v1/admin/**
           filters:
-            - name: JwtAuthenticationFilter
+            - JwtAuthenticationFilter
             - name: RoleAuthorizationFilter
               args:
                 requiredRole: ROLE_ADMIN
 
-
-#        - id: post-service-docs
-#          uri: lb://post-service
-#          predicates:
-#            - Path=/v1/posts/v3/api-docs/**
-#
-#        - id: search-service-docs
-#          uri: lb://search-service
-#          predicates:
-#            - Path=/v1/search/v3/api-docs/**
-#
-#        - id: member-service-docs
-#          uri: lb://member-service
-#          predicates:
-#            - Path=/v1/members/v3/api-docs/**
-#
-#        - id: user-activity-service-docs
-#          uri: lb://user-activity-service
-#          predicates:
-#            - Path=/v1/user-activity/v3/api-docs/**
-
-
       httpclient:
-        connect-timeout: 5000
+        connect-timeout: 2000
         response-timeout: 5s
 
       globalcors:
         cors-configurations:
           '[/**]':
-            allowedOrigins: ${ALLOWED_ORIGINS:http://localhost:3000}
+            allowedOrigins: ${ALLOWED_ORIGINS:https://tripnow.shop}
             allowedHeaders:
-              - "*"
+              - "Content-Type"
+              - "Authorization"
             exposedHeaders:
               - "Authorization"
               - "Set-Cookie"
+              # 분산 추적 ID (TraceIdResponseHeaderFilter). 프론트가 보낼 수 있게 노출
+              - "X-Trace-Id"
             allowedMethods:
               - "GET"
               - "POST"
@@ -114,6 +142,9 @@ eureka:
   instance:
     prefer-ip-address: true
     instance-id: ${spring.cloud.client.ip-address}:${spring.application.name}:${server.port}
+    # Prometheus가 관리 포트로 수집하도록 알린다 (monitoring-compose의 relabel_configs)
+    metadata-map:
+      management.port: ${management.server.port}
   client:
     register-with-eureka: true
     fetch-registry: true
@@ -128,33 +159,48 @@ app:
     # 공개 JWK Set({"keys":[...]}). 토큰 헤더의 kid로 검증 키를 고른다
     public-jwks: ${JWT_PUBLIC_JWKS}
 
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      probes:
-        enabled: true
-      show-details: never
+  # 게이트웨이 Rate Limiting 정책. 라우트에서 "- RateLimitFilter=<정책 이름>"으로 고른다 (토큰 버킷, RedisRateLimiter)
+  #   key: 횟수를 세는 기준 (ip, user = 인증된 사용자, 없으면 IP)
+  #   replenish-rate: 초당 채워지는 토큰 수, burst-capacity: 버킷 크기, requested-tokens: 요청 1건이 쓰는 토큰 수
+  #   지속 처리량 = replenish-rate / requested-tokens (초당), 한 번에 몰아 보낼 수 있는 건수 = burst-capacity / requested-tokens
+  # Redis 오류 시에는 제한 없이 통과시킨다(fail-open)
+  rate-limit:
+    enabled: true
+    policies:
+      # 회원가입: IP당 분당 10회 (초당 1토큰 ÷ 6 = 6초에 1건, 처음 10건은 바로 허용)
+      signup:
+        key: ip
+        replenish-rate: 1
+        burst-capacity: 60
+        requested-tokens: 6
+      # 로그인: IP당 분당 10회 (계산은 signup과 같다)
+      login:
+        key: ip
+        replenish-rate: 1
+        burst-capacity: 60
+        requested-tokens: 6
+      # 게시글·댓글·좋아요 쓰기: 사용자당 초당 5회, 버스트 10
+      write:
+        key: user
+        replenish-rate: 5
+        burst-capacity: 10
+        requested-tokens: 1
+      # 검색: IP당 초당 20회
+      search:
+        key: ip
+        replenish-rate: 20
+        burst-capacity: 20
+        requested-tokens: 1
 
+# Swagger는 기본으로 끄고 local 프로필에서만 켠다
 springdoc:
   enable-native-support: true
   api-docs:
-    enabled: true
+    enabled: false
   swagger-ui:
-    enabled: true
+    enabled: false
     path: /swagger-ui/index.html
     config-url: /v3/api-docs/swagger-config
     urls:
       - name: Web Api Service
         url: /api/v1/web-api/v3/api-docs/web-api-service
-#      - name: Post Service Docs
-#        url: /v1/posts/v3/api-docs/post-service
-#      - name: Search Service Docs
-#        url: /v1/search/v3/api-docs/search-service
-#      - name: Member Service Docs
-#        url: /v1/members/v3/api-docs/member-service
-#      - name: UserActivity Service Docs
-#        url: /v1/user-activity/v3/api-docs/user-activity-service

@@ -12,6 +12,7 @@ public enum MemberServiceErrorCode implements BaseErrorCode {
     MEMBER_ALREADY_DELETED(400, "MEMBER400_2", "이미 삭제된 회원입니다."),
     INVALID_PASSWORD(400, "MEMBER400_3", "비밀번호가 일치하지 않습니다."),
     PASSWORD_SAME_AS_OLD(400, "MEMBER400_4", "새 비밀번호는 기존 비밀번호와 다르게 설정해야 합니다."),
+    MEMBER_INVALID_SORT(400, "MEMBER400_5", "허용하지 않은 정렬 기준입니다."),
     MEMBER_NOT_FOUND(404, "MEMBER404_1", "요청한 회원을 찾을 수 없습니다."),
     MEMBER_EXISTS_LOGINID(409, "MEMBER409_1", "이미 존재하는 아이디입니다."),
     MEMBER_EXISTS_EMAIL(409, "MEMBER409_2", "이미 존재하는 이메일입니다."),
@@ -28,7 +29,11 @@ public enum MemberServiceErrorCode implements BaseErrorCode {
     MALFORMED_JWT(401, "AUTH401_7", "잘못된 구조의 JWT 토큰입니다."),
     BLACKLISTED_TOKEN(401, "AUTH401_8", "로그아웃된 토큰입니다. 다시 로그인해주세요."),
     TOKEN_REISSUE_FAILED(401, "AUTH401_9", "토큰 재발급에 실패했습니다."),
-    REFRESH_TOKEN_NOT_FOUND(404, "AUTH404_2", "존재하지 않거나 만료된 리프레시 토큰입니다."),
+    // 저장된 리프레시 토큰이 없거나(로그아웃·만료·재사용 감지로 삭제) 저장된 값과 다른 경우
+    REFRESH_TOKEN_NOT_FOUND(401, "AUTH401_10", "존재하지 않거나 만료된 리프레시 토큰입니다. 다시 로그인해주세요."),
+
+    // Infra - Kafka
+    TOPIC_NOT_CONFIGURED(500, "EVENT500_1", "해당 이벤트 타입에 대한 Kafka 토픽 설정이 누락되었습니다."),
     ;
 
     private final int status;

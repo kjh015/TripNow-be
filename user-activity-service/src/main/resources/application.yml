@@ -7,7 +7,12 @@ spring:
     name: "user-activity-service"
 
   config:
-    import: optional:file:user-activity-service/.env[.properties]
+    import:
+      - optional:file:user-activity-service/.env[.properties]
+      # 공통 로깅 설정 (common/support/logging)
+      - classpath:logging.yml
+      # 공통 모니터링 설정 (common/support/monitoring)
+      - classpath:monitoring.yml
 
   elasticsearch:
     # 값 형식은 "호스트:포트" (스킴 없음). ElasticsearchConfig의
@@ -28,12 +33,10 @@ spring:
   jpa:
     database: mysql
     database-platform: org.hibernate.dialect.MySQLDialect
-    show-sql: true
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     properties:
       hibernate:
-        format_sql: true
         default_batch_fetch_size: 100
 
   data:
@@ -48,14 +51,19 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       acks: all
       retries: 3
+      # 운영 메모리 기준값(앱 EC2 t3.small 한 대에 JVM 7개). 클라이언트 기본값은 32MB 버퍼, 16KB 배치
+      buffer-memory: 8MB
+      batch-size: 8KB
+      compression-type: gzip
     consumer:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       group-id: user-activity-default-group
       auto-offset-reset: earliest
       enable-auto-commit: false
+      max-poll-records: 50 # 기본 500
     listener:
-      concurrency: 3
+      concurrency: 1 # 운영은 트래픽이 적고 메모리가 빠듯해 1. local 프로필에서 3
       ack-mode: manual_immediate
 
   cloud:
@@ -69,7 +77,8 @@ spring:
 logging:
   pattern:
     # PID/앱이름을 걷어내고, 반복되는 식별자는 MDC 컬럼(trace/event/ref)으로 분리
-    console: "%clr(%d{HH:mm:ss.SSS}){faint} %clr(%-5p) %clr(%-8.8X{trace:-}){faint} %clr(%-22.22X{event:-}){magenta} %clr(%-18.18X{ref:-}){cyan} %clr(%-16.16logger{0}){faint} %clr(:){faint} %m%n%wEx"
+    # trace는 파이프라인의 로그 추적 ID, traceId는 분산 추적 ID(Kafka 수신 span)로 서로 다른 값이다
+    console: "%clr(%d{HH:mm:ss.SSS}){faint} %clr(%-5p) %clr(%-32.32X{traceId:-}){faint} %clr(%-8.8X{trace:-}){faint} %clr(%-22.22X{event:-}){magenta} %clr(%-18.18X{ref:-}){cyan} %clr(%-16.16logger{0}){faint} %clr(:){faint} %m%n%wEx"
   level:
     # 파이프라인 단계별 상세(수신 로그, 원본 path 등)가 필요하면 DEBUG로 변경
     com.traveler.useractivity.domain.process: INFO
@@ -83,23 +92,14 @@ swagger:
       - "/v1/admin/dedup-rules/**"
       - "/v1/admin/histories/**"
 
+# Swagger는 기본으로 끄고 local 프로필에서만 켠다
 springdoc:
   api-docs:
+    enabled: false
     path: /v1/user-activity/v3/api-docs
   swagger-ui:
+    enabled: false
     path: /swagger-ui.html
-
-# ECS 컨테이너 헬스체크용. liveness는 DB·Redis·ES 상태를 합산하지 않아 외부 의존 장애로 연쇄 재시작되지 않는다
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      probes:
-        enabled: true
-      show-details: never
 
 eureka:
   instance:
@@ -118,7 +118,7 @@ app:
       filter-stream: "user-activity-service.process.filter.stream"
       dedup-stream: "user-activity-service.process.dedup.stream"
       sink-stream: "user-activity-service.process.sink.stream"
-      view-events: "user-activity-service.post.events.viewed"
+      sink-events: "user-activity-service.sink.events"
     groups:
       format: "user-activity-format-group"
       filter: "user-activity-filter-group"

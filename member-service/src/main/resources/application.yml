@@ -7,7 +7,12 @@ spring:
     name: "member-service"
 
   config:
-    import: optional:file:member-service/.env[.properties]
+    import:
+      - optional:file:member-service/.env[.properties]
+      # 공통 로깅 설정 (common/support/logging)
+      - classpath:logging.yml
+      # 공통 모니터링 설정 (common/support/monitoring)
+      - classpath:monitoring.yml
 
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -18,17 +23,42 @@ spring:
   jpa:
     database: mysql
     database-platform: org.hibernate.dialect.MySQLDialect
-    show-sql: true
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     properties:
       hibernate:
-        format_sql: true
         default_batch_fetch_size: 100
   data:
     redis:
       host: ${REDIS_HOST}
       port: 6379
+      # 무응답 Redis에 탈퇴·로그아웃 요청이 오래 매달리지 않게 한다 (Lettuce 기본값 60s). 게이트웨이와 같은 값
+      timeout: 500ms
+      connect-timeout: 500ms
+
+  # 회원 이벤트를 발행(Outbox)하고, post-service의 정리 완료 이벤트를 소비한다.
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
+      # 운영 메모리 기준값(앱 EC2 t3.small 한 대에 JVM 7개). 클라이언트 기본값은 32MB 버퍼, 16KB 배치
+      buffer-memory: 8MB
+      batch-size: 8KB
+      compression-type: gzip
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # 다른 서비스(traveler-group)와 그룹을 나눠 리밸런싱이 서로 영향을 주지 않게 한다
+      group-id: member-service-group
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 50
+    listener:
+      concurrency: 1
+      ack-mode: manual_immediate
 
 swagger:
   info:
@@ -37,24 +67,15 @@ swagger:
       - "/v1/auth/**"
       - "/v1/admin/members/**"
 
+# Swagger는 기본으로 끄고 local 프로필에서만 켠다
 springdoc:
   api-docs:
+    enabled: false
     path: /v1/members/v3/api-docs
   swagger-ui:
+    enabled: false
     path: /swagger-ui.html
   use-fqn: true
-
-# ECS 컨테이너 헬스체크용. liveness는 DB·Redis·ES 상태를 합산하지 않아 외부 의존 장애로 연쇄 재시작되지 않는다
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      probes:
-        enabled: true
-      show-details: never
 
 eureka:
   instance:
@@ -74,3 +95,7 @@ app:
     public-jwks: ${JWT_PUBLIC_JWKS}
     access-expiration: ${JWT_ACCESS_EXPIRATION:3600000}  # 1시간
     refresh-expiration: ${JWT_REFRESH_EXPIRATION:1209600000} # 14일
+  kafka:
+    topics:
+      member-events: "member-service.member.events"
+      content-events: "post-service.content.events"

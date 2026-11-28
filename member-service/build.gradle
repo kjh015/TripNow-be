@@ -31,6 +31,8 @@ ext {
 dependencies {
     // Common Module
     implementation project(':common:api')
+    implementation project(':common:support:logging')
+    implementation project(':common:support:monitoring')
     implementation project(':common:db')
 
     // Web & Lombok & Mysql
@@ -40,6 +42,12 @@ dependencies {
     annotationProcessor 'org.projectlombok:lombok'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    // Testcontainers (@Tag("integration") 테스트, ./gradlew integrationTest)
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+    testImplementation 'org.testcontainers:junit-jupiter'
+    testImplementation 'org.testcontainers:mysql'
+    testImplementation 'org.testcontainers:kafka'
 
     // JJWT
     implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
@@ -65,8 +73,11 @@ dependencies {
     // Security Crypto (PasswordEncoder)
     implementation 'org.springframework.security:spring-security-crypto'
 
-    // Actuator (ECS 컨테이너 헬스체크: /actuator/health/liveness)
-    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    // QueryDSL
+    implementation 'io.github.openfeign.querydsl:querydsl-jpa:7.7'
+    annotationProcessor 'io.github.openfeign.querydsl:querydsl-apt:7.7:jpa'
+    annotationProcessor 'jakarta.persistence:jakarta.persistence-api'
+    annotationProcessor 'jakarta.annotation:jakarta.annotation-api'
 }
 
 dependencyManagement {

@@ -2,10 +2,10 @@ package com.traveler.post.domain.post.repository;
 
 import com.traveler.post.domain.post.entity.Post;
 import jakarta.persistence.LockModeType;
-import jakarta.persistence.QueryHint;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
@@ -18,6 +18,23 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             + "LEFT JOIN FETCH p.images im "
             + "WHERE p.id = :postId ")
     Optional<Post> findByIdWithDetails(Long postId);
+
+    // 본문 버전(contentVersion)을 올리는 쓰기용. 같은 글의 동시 수정이 같은 버전을 만들지 않도록 행을 잠근다.
+    // 대기 한도는 연결의 innodb_lock_wait_timeout(3초, connection-init-sql)이다.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Post p "
+            + "LEFT JOIN FETCH p.travelPlace tp "
+            + "LEFT JOIN FETCH p.images im "
+            + "WHERE p.id = :postId ")
+    Optional<Post> findByIdWithDetailsForUpdate(@Param("postId") Long postId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Post p WHERE p.id = :postId")
+    Optional<Post> findByIdForUpdate(@Param("postId") Long postId);
+
+    // 탈퇴 회원 정리. 소프트 삭제된 게시글은 @SQLRestriction으로 빠진다. 본문 버전을 올리므로 잠근다
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Post> findForUpdateByMemberIdOrderByIdAsc(Long memberId, Limit limit);
 
     @Query("SELECT pi.imageKey FROM PostImage pi WHERE pi.post.id IN :postIds")
     List<String> findImageKeysByPostIds(@Param("postIds") List<Long> postIds);
@@ -46,11 +63,6 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Query("DELETE FROM TravelPlace tp WHERE tp.id IN :travelPlaceIds")
     void hardDeleteTravelPlacesByIds(@Param("travelPlaceIds") List<Long> travelPlaceIds);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @QueryHints({@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000")})
-    @Query("select p from Post p where p.id = :id")
-    Optional<Post> findByIdWithLock(@Param("id") Long id);
-
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Post p SET p.viewCount = p.viewCount + :increment WHERE p.id = :postId")
     void incrementViewCount(@Param("postId") Long postId, @Param("increment") Long increment);
@@ -66,6 +78,8 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Query(value = "SELECT * FROM post p WHERE p.id = :postId", nativeQuery = true)
     Optional<Post> findByIdForAdmin(@Param("postId") Long postId);
 
+    // 관리자 삭제·복구·영구 삭제(본문 버전을 올리는 경로)와 관리자 댓글 삭제·복구가 쓴다.
+    // 네이티브 쿼리라 @Lock을 쓸 수 없어 FOR UPDATE를 직접 적는다. 대기 한도는 innodb_lock_wait_timeout(3초)
     @Query(value = "SELECT * FROM post p WHERE p.id = :postId FOR UPDATE", nativeQuery = true)
     Optional<Post> findByIdForAdminWithLock(@Param("postId") Long postId);
 }

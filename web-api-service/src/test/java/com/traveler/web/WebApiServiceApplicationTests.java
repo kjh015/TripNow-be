@@ -1,16 +1,24 @@
 package com.traveler.web;
 
-import org.junit.jupiter.api.Disabled;
-import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import static org.assertj.core.api.Assertions.assertThat;
 
-// Disabled in CI: this is the Spring Initializr smoke test and it boots the whole
-// application context. It fails without environment variables and without the external
-// services the context connects to. Remove @Disabled after adding a test profile.
-@SpringBootTest
-@Disabled("Boots the full Spring context; needs env vars and live DB/Redis/Kafka/ES. See comment above.")
-class WebApiServiceApplicationTests {
+import com.traveler.web.testsupport.IntegrationTestSupport;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
+
+class WebApiServiceApplicationTests extends IntegrationTestSupport {
+
+    @Autowired
+    private ApplicationContext applicationContext;
 
     @Test
     void contextLoads() {}
+
+    @Test
+    void usesCircuitBreakerFeignTargeter() {
+        // 자동 설정 순서가 어긋나면 서킷 없이 기본 Targeter로 조용히 돈다. 전체 자동 설정에서 서킷 Targeter가 쓰이는지 본다
+        assertThat(applicationContext.containsBean("circuitBreakerFeignTargeter"))
+                .isTrue();
+    }
 }

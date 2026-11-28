@@ -7,7 +7,12 @@ spring:
     name: "web-api-service"
 
   config:
-    import: optional:file:web-api-service/.env[.properties]
+    import:
+      - optional:file:web-api-service/.env[.properties]
+      # 공통 로깅 설정 (common/support/logging)
+      - classpath:logging.yml
+      # 공통 모니터링 설정 (common/support/monitoring)
+      - classpath:monitoring.yml
 
   data:
     redis:
@@ -20,15 +25,32 @@ spring:
         # 레지스트리 조회 주기에 맞춰 LB 인스턴스 캐시도 줄인다 (기본 35s)
         ttl: 5s
     openfeign:
+      circuitbreaker:
+        # 모든 Feign 메서드를 서킷 브레이커로 감싼다. 서킷 이름은 DownstreamCircuitBreakerConfig가 하위 서비스 이름으로 정한다
+        enabled: true
       httpclient:
         hc5:
           enabled: true
+          connection-request-timeout: 500
+          connection-request-timeout-unit: milliseconds
+        max-connections-per-route: 100
       client:
         config:
-          # 게이트웨이 기본 response-timeout(5s) 안에 순차 호출 2회가 끝나도록 잡는다: 2 x (500 + 1800) = 4.6s
+          # 타임아웃 예산: 검색(2s) + 프로필(1.5s) = 3.5s < 게이트웨이 response-timeout(5s)
+          # 모든 프로필에 같은 값을 쓰므로 프로필 yml에서 덮어쓰지 않는다
           default:
-            connectTimeout: 500
-            readTimeout: 1800
+            connectTimeout: 1000
+            readTimeout: 1500
+          SearchPostClient:
+            readTimeout: 2000
+    circuitbreaker:
+      resilience4j:
+        # 호출을 별도 스레드 풀에서 실행하지 않는다(TimeLimiter도 함께 빠진다). Feign이 요청 스레드의 인증·추적 정보를 그대로 읽는다
+        disable-thread-pool: true
+      bulkhead:
+        resilience4j:
+          # Bulkhead가 켜지면 호출이 Bulkhead 스레드 풀로 넘어간다. 클래스패스와 관계없이 끈다
+          enabled: false
   security:
     oauth2:
       client:
@@ -49,29 +71,49 @@ spring:
             user-info-uri: https://kapi.kakao.com/v2/user/me
             user-name-attribute: id # 카카오 사용자 정보의 Key값 (기본 id)
 
+# 서킷 브레이커: 하위 서비스 단위 4개. instances 키는 @FeignClient name(DownstreamServiceNames)과 같아야 한다
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        # 기본 readTimeout(1.5s)보다 짧게 잡아 타임아웃에 닿기 전에 느려지는 추세를 센다
+        slow-call-duration-threshold: 1s
+        slow-call-rate-threshold: 80
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        # 5xx·타임아웃·연결 실패만 실패로 센다. 4xx(비즈니스 예외)는 성공으로 집계된다
+        record-failure-predicate: com.traveler.web.global.resilience.DownstreamFailurePredicate
+    instances:
+      member-service:
+        base-config: default
+      post-service:
+        base-config: default
+      search-service:
+        base-config: default
+        # 검색 readTimeout이 2s라 1s 기준이면 정상 검색도 느린 호출로 많이 집계될 수 있다
+        slow-call-duration-threshold: 1500ms
+      user-activity-service:
+        base-config: default
+
 swagger:
   info:
     paths-to-match:
       - "/api/v1/**"
 
+# Swagger는 기본으로 끄고 local 프로필에서만 켠다
 springdoc:
   api-docs:
+    enabled: false
     path: /api/v1/web-api/v3/api-docs
   swagger-ui:
+    enabled: false
     path: /swagger-ui.html
   use-fqn: true
-
-# ECS 컨테이너 헬스체크용. liveness는 DB·Redis·ES 상태를 합산하지 않아 외부 의존 장애로 연쇄 재시작되지 않는다
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      probes:
-        enabled: true
-      show-details: never
 
 eureka:
   instance:

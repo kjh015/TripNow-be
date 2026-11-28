@@ -21,7 +21,11 @@ import org.hibernate.annotations.SQLRestriction;
 @SQLRestriction("is_deleted = false")
 @Table(
         name = "post",
-        indexes = {@Index(name = "idx_post_deleted_at_status", columnList = "is_deleted, deleted_at")})
+        indexes = {
+            @Index(name = "idx_post_deleted_at_status", columnList = "is_deleted, deleted_at"),
+            // 탈퇴 회원의 게시글 정리(MemberWithdrawalFacade)
+            @Index(name = "idx_post_member_id", columnList = "member_id")
+        })
 public class Post extends BaseEntity {
 
     @Column(nullable = false)
@@ -40,20 +44,15 @@ public class Post extends BaseEntity {
     @Column(length = 2000)
     private String content;
 
+    // view_count(조회수)는 user-activity-service가 발행한 조회 이벤트(Kafka)를 Redis에 모아 두고,
+    // 통계 동기화 스케줄러(PostStatsSyncScheduler)가 5초마다 일괄 반영한다.
+    // 스케줄러는 한 서버에서만 실행되므로 동시 갱신이 발생하지 않아 post 칼럼으로 둔다.
+    //
+    // like_count(좋아요 수), comment_count(댓글 수), star_sum(별점 합계)은 사용자 요청마다 갱신된다.
+    // 같은 게시글에 요청이 집중되면 post 칼럼의 잠금 경합이 발생하므로,
+    // 이 값들은 PostStats(post_stats)에 게시글당 여러 행(슬롯)으로 분산한다.
     @Builder.Default
     private Long viewCount = 0L;
-
-    @Builder.Default
-    private Long commentCount = 0L;
-
-    @Builder.Default
-    private Long likeCount = 0L;
-
-    @Builder.Default
-    private Long starSum = 0L;
-
-    @Builder.Default
-    private Double starAvg = 0.0;
 
     @Builder.Default
     @OneToMany(mappedBy = "post", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -63,6 +62,14 @@ public class Post extends BaseEntity {
     private boolean isDeleted = false;
 
     private Instant deletedAt;
+
+    // 본문 변경 버전. 본문 수정·삭제·복구 시마다 1 증가시키며, 이벤트와 쓰기 응답에 포함한다.
+    // 검색 서비스는 현재 버전 이하의 이벤트를 무시하고, 클라이언트는 조회한 버전이 이 버전에 도달했는지로 반영 여부를 판단한다.
+    // 조회수·좋아요·댓글 등 통계 변경은 포함하지 않으며, statSyncedAt으로 별도 동기화 상태를 관리한다.
+    // JPA @Version은 TravelPlace나 이미지만 변경되는 경우 증가하지 않고, flush 전까지 변경 값이 반영되지 않으므로 사용하지 않는다.
+    @Column(nullable = false)
+    @Builder.Default
+    private long contentVersion = 0L;
 
     public void addPostImage(String imageKey, int sortOrder) {
         PostImage postImage = PostImage.builder()
@@ -77,6 +84,7 @@ public class Post extends BaseEntity {
         validateNotDeleted();
         this.title = title;
         this.content = content;
+        increaseContentVersion();
     }
 
     public void delete() {
@@ -85,6 +93,7 @@ public class Post extends BaseEntity {
         }
         this.isDeleted = true;
         this.deletedAt = Instant.now();
+        increaseContentVersion();
     }
 
     public void restore() {
@@ -93,6 +102,11 @@ public class Post extends BaseEntity {
         }
         this.isDeleted = false;
         this.deletedAt = null;
+        increaseContentVersion();
+    }
+
+    private void increaseContentVersion() {
+        this.contentVersion++;
     }
 
     public List<String> setImages(List<String> newUrls) {
@@ -136,41 +150,6 @@ public class Post extends BaseEntity {
         return keys.stream()
                 .filter(key -> !currentKeys.contains(key))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
-    }
-
-    public void addComment(int star) {
-        validateNotDeleted();
-        this.commentCount++;
-        this.starSum += star;
-        this.starAvg = (double) this.starSum / this.commentCount;
-    }
-
-    public void updateComment(int oldStar, int newStar) {
-        validateNotDeleted();
-        this.starSum = this.starSum - oldStar + newStar;
-        this.starAvg = this.commentCount > 0 ? (double) this.starSum / this.commentCount : 0.0;
-    }
-
-    // 삭제된 게시글의 댓글을 어드민이 지울 때는 AdminCommentService가 카운터 갱신 없이 처리하므로 이 메서드를 호출하지 않는다
-    public void removeComment(int star) {
-        validateNotDeleted();
-        if (this.commentCount > 0) {
-            this.commentCount--;
-            this.starSum -= star;
-            this.starAvg = this.commentCount > 0 ? (double) this.starSum / this.commentCount : 0.0;
-        }
-    }
-
-    public void addLike() {
-        validateNotDeleted();
-        this.likeCount++;
-    }
-
-    public void removeLike() {
-        validateNotDeleted();
-        if (this.likeCount > 0) {
-            this.likeCount--;
-        }
     }
 
     private void validateNotDeleted() {
