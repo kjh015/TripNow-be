@@ -13,6 +13,11 @@ spring:
       host: localhost
   kafka:
     bootstrap-servers: localhost:9092
+    security:
+      protocol: PLAINTEXT
+    properties:
+      # main yml의 ${KAFKA_APP_PASSWORD}를 덮어 테스트에서 해석되지 않게 한다. PLAINTEXT에서는 쓰이지 않는다
+      sasl.jaas.config: ""
     consumer:
       group-id: member-service-test
 
