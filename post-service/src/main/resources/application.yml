@@ -40,6 +40,12 @@ spring:
 
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    # Kafka SASL/PLAIN 인증. 비밀번호는 로컬 .env, 배포는 태스크 정의 secrets(SSM /tripnow/kafka/app-password)
+    security:
+      protocol: SASL_PLAINTEXT
+    properties:
+      sasl.mechanism: PLAIN
+      sasl.jaas.config: 'org.apache.kafka.common.security.plain.PlainLoginModule required username="app" password="${KAFKA_APP_PASSWORD}";'
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
