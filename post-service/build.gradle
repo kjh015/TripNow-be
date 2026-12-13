@@ -49,7 +49,6 @@ dependencies {
     testImplementation 'org.testcontainers:junit-jupiter'
     testImplementation 'org.testcontainers:mysql'
     testImplementation 'org.testcontainers:kafka'
-    testRuntimeOnly 'com.h2database:h2'
 
 
     // Eureka

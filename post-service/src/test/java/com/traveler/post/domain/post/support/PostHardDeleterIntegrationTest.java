@@ -10,6 +10,7 @@ import com.traveler.post.domain.post.entity.Post;
 import com.traveler.post.domain.post.entity.PostStats;
 import com.traveler.post.domain.post.entity.TravelPlace;
 import com.traveler.post.domain.post.repository.PostRepository;
+import com.traveler.post.testsupport.JpaSliceTestSupport;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -17,33 +18,12 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 
-// 운영은 MySQL이라 H2 MySQL 모드로 근사한다. 테이블명 대소문자(#8)는 H2가 구분하지 않아 여기서 검증되지 않는다.
-@DataJpaTest(
-        properties = {
-            "spring.datasource.url=jdbc:h2:mem:post-hard-delete;MODE=MySQL;DATABASE_TO_LOWER=TRUE",
-            "spring.datasource.driver-class-name=org.h2.Driver",
-            "spring.datasource.username=sa",
-            "spring.datasource.password=",
-            "spring.jpa.database=h2",
-            "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
-            "spring.jpa.hibernate.ddl-auto=create-drop",
-            // 운영 설정의 MySQL 전용 락 대기 제한(SET SESSION innodb_lock_wait_timeout)은 H2에서 실행되지 않는다
-            "spring.datasource.hikari.connection-init-sql=SELECT 1"
-        })
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({PostHardDeleter.class, PostHardDeleterTest.AuditingConfig.class})
-class PostHardDeleterTest {
-
-    @TestConfiguration
-    @EnableJpaAuditing
-    static class AuditingConfig {}
+// 리눅스 MySQL 컨테이너는 테이블명 대소문자를 구분해(lower_case_table_names=0) 네이티브 쿼리의 테이블명(#8)도 여기서 확인된다.
+@Import(PostHardDeleter.class)
+class PostHardDeleterIntegrationTest extends JpaSliceTestSupport {
 
     @Autowired
     private PostHardDeleter postHardDeleter;

@@ -15,38 +15,16 @@ import com.traveler.useractivity.domain.rule.filter.repository.FilterRuleReposit
 import com.traveler.useractivity.domain.rule.format.entity.FormatRule;
 import com.traveler.useractivity.domain.rule.format.repository.FormatRuleRepository;
 import com.traveler.useractivity.domain.rule.process.entity.LogProcess;
+import com.traveler.useractivity.testsupport.JpaSliceTestSupport;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Import;
-import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 
-// 운영은 MySQL이라 H2 MySQL 모드로 근사한다.
 // *RuleProvider가 쓰는 조회 쿼리가 소프트 삭제된 프로세스의 규칙을 걸러내는지 확인한다.
 // 규칙은 일부러 활성 상태로 남겨, 연쇄 삭제 이전에 쌓인 데이터처럼 프로세스만 삭제된 경우를 재현한다.
-@DataJpaTest(
-        properties = {
-            "spring.datasource.url=jdbc:h2:mem:active-rule-query;MODE=MySQL;DATABASE_TO_LOWER=TRUE",
-            "spring.datasource.driver-class-name=org.h2.Driver",
-            "spring.datasource.username=sa",
-            "spring.datasource.password=",
-            "spring.jpa.database=h2",
-            "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
-            "spring.jpa.hibernate.ddl-auto=create-drop",
-            "eureka.client.enabled=false"
-        })
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(ActiveRuleQueryTest.AuditingConfig.class)
-class ActiveRuleQueryTest {
-
-    @TestConfiguration
-    @EnableJpaAuditing
-    static class AuditingConfig {}
+class ActiveRuleQueryIntegrationTest extends JpaSliceTestSupport {
 
     @Autowired
     private FormatRuleRepository formatRuleRepository;

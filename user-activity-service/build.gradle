@@ -51,7 +51,6 @@ dependencies {
     testImplementation 'org.testcontainers:mysql'
     testImplementation 'org.testcontainers:kafka'
     testImplementation 'org.testcontainers:elasticsearch'
-    testRuntimeOnly 'com.h2database:h2'
 
     // Eureka
     implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
