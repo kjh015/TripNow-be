@@ -81,6 +81,15 @@ dependencyManagement {
     }
 }
 
+// Kafka 메시지 계약 파일(저장소 루트 contracts/kafka)을 테스트 클래스패스 kafka/{토픽}/{event-type}.json으로 읽는다
+sourceSets {
+    test {
+        resources {
+            srcDir rootProject.file('contracts')
+        }
+    }
+}
+
 tasks.named('test') {
     useJUnitPlatform()
 }
