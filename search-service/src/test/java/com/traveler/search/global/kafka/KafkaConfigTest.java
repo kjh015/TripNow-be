@@ -58,18 +58,20 @@ class KafkaConfigTest {
     @DisplayName("재시도 불가능한 예외는 로깅 후 원본 토픽.DLT로 키·헤더를 유지한 채 발행된다")
     @SuppressWarnings("unchecked")
     void publishesToDeadLetterTopic() {
+        // given
         ConsumerRecord<String, String> record = new ConsumerRecord<>(TOPIC, 0, 42L, "10", "{\"postId\":10}");
         record.headers().add("event-type", "UPDATED".getBytes(StandardCharsets.UTF_8));
         record.headers().add("event-id", "evt-1".getBytes(StandardCharsets.UTF_8));
         Exception thrown =
                 new ListenerExecutionFailedException("listener failed", new JsonParseException(null, "bad json"));
 
+        // when
         boolean recovered =
                 errorHandler.handleOne(thrown, record, mock(Consumer.class), mock(MessageListenerContainer.class));
 
+        // then
         assertThat(recovered).isTrue();
         verify(kafkaExceptionHandler).handle(same(thrown), same(record));
-
         ArgumentCaptor<ProducerRecord<String, String>> captor = ArgumentCaptor.forClass(ProducerRecord.class);
         verify(kafkaTemplate).send(captor.capture());
         ProducerRecord<String, String> dlt = captor.getValue();
@@ -86,12 +88,15 @@ class KafkaConfigTest {
     @Test
     @DisplayName("리스너 예외의 원인이 인프라 오류면 DLT로 보내지 않고 재시도한다")
     void retriesInfraErrorWrappedInListenerException() {
+        // given
         ConsumerRecord<String, String> record = new ConsumerRecord<>(TOPIC, 0, 42L, "10", "{\"postId\":10}");
         Exception thrown = new ListenerExecutionFailedException("listener failed", new IOException("es down"));
 
+        // when
         boolean recovered =
                 errorHandler.handleOne(thrown, record, mock(Consumer.class), mock(MessageListenerContainer.class));
 
+        // then
         assertThat(recovered).isFalse();
         verify(kafkaTemplate, never()).send(any(ProducerRecord.class));
     }

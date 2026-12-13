@@ -36,9 +36,9 @@ class OutboxRepositoryIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("INIT은 기준 시각 전에 만든 것만, FAILED는 재시도 시각이 지났거나 없고 한도 미만인 것만 고른다")
     void findRetryableMessages() {
+        // given
         Instant now = Instant.now();
         Instant initThreshold = now.minusSeconds(150);
-
         Outbox oldInit = save(OutboxStatus.INIT, 0, null, now.minusSeconds(200));
         Outbox freshInit = save(OutboxStatus.INIT, 0, null, now.minusSeconds(100));
         Outbox dueFailed = save(OutboxStatus.FAILED, 3, now.minusSeconds(1), now.minusSeconds(10));
@@ -48,7 +48,6 @@ class OutboxRepositoryIntegrationTest extends IntegrationTestSupport {
         Outbox sent = save(OutboxStatus.SENT, 0, null, now.minusSeconds(500));
         em.flush();
         em.clear();
-
         Set<Long> mine = Set.of(
                 oldInit.getId(),
                 freshInit.getId(),
@@ -57,12 +56,15 @@ class OutboxRepositoryIntegrationTest extends IntegrationTestSupport {
                 legacyFailed.getId(),
                 exhaustedFailed.getId(),
                 sent.getId());
+
+        // when
         List<Long> found =
                 outboxRepository.findRetryableMessages(initThreshold, MAX_RETRY, now, PageRequest.of(0, 1000)).stream()
                         .map(Outbox::getId)
                         .filter(mine::contains)
                         .toList();
 
+        // then
         // id 순서
         assertThat(found).containsExactly(oldInit.getId(), dueFailed.getId(), legacyFailed.getId());
     }

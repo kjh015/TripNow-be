@@ -27,25 +27,31 @@ class ExceptionUtilsTest {
 
         @Test
         @DisplayName("서킷이 감싼 예외면 원인 예외를 반환한다")
-        void wrapped_returnsCause() {
+        void returnsCauseWhenWrapped() {
+            // given
             WebApiServiceException cause = serviceException(500);
 
+            // when & then
             assertThat(ExceptionUtils.unwrapCircuitBreaker(wrapped(cause))).isSameAs(cause);
         }
 
         @Test
         @DisplayName("감싸지 않은 예외는 그대로 반환한다")
-        void notWrapped_returnsItself() {
+        void returnsItselfWhenNotWrapped() {
+            // given
             WebApiServiceException exception = serviceException(500);
 
+            // when & then
             assertThat(ExceptionUtils.unwrapCircuitBreaker(exception)).isSameAs(exception);
         }
 
         @Test
         @DisplayName("원인이 없는 NoFallbackAvailableException은 그대로 반환한다")
-        void wrappedWithoutCause_returnsItself() {
+        void returnsItselfWhenWrappedWithoutCause() {
+            // given
             NoFallbackAvailableException exception = new NoFallbackAvailableException("No fallback available.", null);
 
+            // when & then
             assertThat(ExceptionUtils.unwrapCircuitBreaker(exception)).isSameAs(exception);
         }
     }
@@ -58,6 +64,7 @@ class ExceptionUtilsTest {
         @MethodSource("com.traveler.web.global.exception.ExceptionUtilsTest#cases")
         @DisplayName("감싸지 않은 예외")
         void notWrapped(String name, Throwable exception, boolean expected) {
+            // when & then
             assertThat(ExceptionUtils.isDownstreamFailure(exception)).isEqualTo(expected);
         }
 
@@ -65,6 +72,7 @@ class ExceptionUtilsTest {
         @MethodSource("com.traveler.web.global.exception.ExceptionUtilsTest#cases")
         @DisplayName("서킷이 감싼 예외는 원인으로 판단한다")
         void wrappedByCircuitBreaker(String name, Throwable exception, boolean expected) {
+            // when & then
             assertThat(ExceptionUtils.isDownstreamFailure(wrapped(exception))).isEqualTo(expected);
         }
     }

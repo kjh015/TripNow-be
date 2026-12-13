@@ -159,6 +159,7 @@ class DownstreamCircuitBreakerWireMockTest {
     @Test
     @DisplayName("Feign 연동이 켜져 서킷 Targeter가 쓰인다")
     void usesCircuitBreakerTargeter() {
+        // when & then
         // FeignAutoConfiguration과 SCCB 자동 설정 사이에 순서 지정이 없어, 어긋나면 서킷 없이 기본 Targeter로 조용히 돈다
         assertThat(applicationContext.containsBean("circuitBreakerFeignTargeter"))
                 .isTrue();
@@ -167,6 +168,7 @@ class DownstreamCircuitBreakerWireMockTest {
     @Test
     @DisplayName("yml의 서킷 설정이 하위 서비스 4개에 적용된다")
     void appliesYamlConfigPerDownstreamService() {
+        // when & then
         // yml instances는 기동 시 레지스트리에 미리 만들어진다(그래야 상태 메트릭이 첫 호출 전부터 나온다)
         assertThat(circuitBreakerRegistry.getAllCircuitBreakers())
                 .extracting(CircuitBreaker::getName)
@@ -175,7 +177,6 @@ class DownstreamCircuitBreakerWireMockTest {
                         DownstreamServiceNames.POST,
                         DownstreamServiceNames.SEARCH,
                         DownstreamServiceNames.USER_ACTIVITY);
-
         CircuitBreakerConfig member = circuitBreakerRegistry
                 .circuitBreaker(DownstreamServiceNames.MEMBER)
                 .getCircuitBreakerConfig();
@@ -184,7 +185,6 @@ class DownstreamCircuitBreakerWireMockTest {
         assertThat(member.getFailureRateThreshold()).isEqualTo(50f);
         assertThat(member.getSlowCallDurationThreshold()).isEqualTo(Duration.ofSeconds(1));
         assertThat(member.getRecordExceptionPredicate()).isInstanceOf(DownstreamFailurePredicate.class);
-
         CircuitBreakerConfig search = circuitBreakerRegistry
                 .circuitBreaker(DownstreamServiceNames.SEARCH)
                 .getCircuitBreakerConfig();
@@ -194,11 +194,14 @@ class DownstreamCircuitBreakerWireMockTest {
     @Test
     @DisplayName("Feign 호출은 yml에 만들어 둔 하위 서비스 서킷(메서드 단위가 아닌)을 거친다")
     void feignCallUsesServiceCircuit() {
+        // given
         stubNickname();
         Set<String> circuitsBefore = circuitNames();
 
+        // when
         memberClientAdapter.getMemberNickname(1L);
 
+        // then
         CircuitBreaker member = circuitBreakerRegistry.circuitBreaker(DownstreamServiceNames.MEMBER);
         assertThat(member.getMetrics().getNumberOfSuccessfulCalls()).isEqualTo(1);
         // yml 설정의 서킷이 그대로 쓰인다(Feign 메서드 이름의 서킷이 새로 생기지 않는다)
@@ -210,6 +213,7 @@ class DownstreamCircuitBreakerWireMockTest {
     @Test
     @DisplayName("서킷을 거친 호출에도 사용자 인증 헤더가 하위 서비스로 전달된다")
     void propagatesAuthHeadersThroughCircuitBreaker() {
+        // given
         WIRE_MOCK.stubFor(
                 get(urlPathEqualTo("/v1/members/me"))
                         .willReturn(
@@ -217,8 +221,8 @@ class DownstreamCircuitBreakerWireMockTest {
                                         "{\"success\":true,\"code\":\"COMMON200\",\"message\":\"OK\",\"result\":{\"memberId\":7,\"nickname\":\"여행자\"}}")));
         UserContextHolder.setContext(UserContext.of(7L, List.of("ROLE_USER"), "access-token"));
 
+        // when & then
         assertThat(memberClientAdapter.getMyNickname()).isEqualTo("여행자");
-
         WIRE_MOCK.verify(getRequestedFor(urlPathEqualTo("/v1/members/me"))
                 .withHeader(AuthConstants.X_USER_ID, equalTo("7"))
                 .withHeader(AuthConstants.X_USER_ROLES, equalTo("ROLE_USER")));
@@ -257,6 +261,7 @@ class DownstreamCircuitBreakerWireMockTest {
     @Test
     @DisplayName("타임아웃도 실패로 세어 서킷이 열린다")
     void timeoutsOpenCircuit() {
+        // given
         // read-timeout(2s)보다 길게 지연시킨다
         WIRE_MOCK.stubFor(get(urlPathEqualTo("/v1/members/1"))
                 .willReturn(okJson("{\"success\":true,\"code\":\"COMMON200\",\"message\":\"OK\",\"result\":null}")
@@ -267,8 +272,8 @@ class DownstreamCircuitBreakerWireMockTest {
             member.onError(0, TimeUnit.MILLISECONDS, new SocketTimeoutException());
         }
 
+        // when & then
         assertThat(memberClientAdapter.getMemberNickname(1L)).isEqualTo(MemberClientAdapter.DEFAULT_NICKNAME);
-
         assertThat(member.getMetrics().getNumberOfFailedCalls()).isEqualTo(MINIMUM_CALLS);
         assertThat(member.getState()).isEqualTo(CircuitBreaker.State.OPEN);
     }
@@ -276,19 +281,23 @@ class DownstreamCircuitBreakerWireMockTest {
     @Test
     @DisplayName("연결 실패도 실패로 세어 서킷이 열린다")
     void connectionFailuresOpenCircuit() {
+        // given
         WIRE_MOCK.stubFor(
                 get(urlPathEqualTo("/v1/members/1")).willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
 
+        // when
         for (int i = 0; i < MINIMUM_CALLS; i++) {
             assertThat(memberClientAdapter.getMemberNickname(1L)).isEqualTo(MemberClientAdapter.DEFAULT_NICKNAME);
         }
 
+        // then
         assertThat(memberState()).isEqualTo(CircuitBreaker.State.OPEN);
     }
 
     @Test
     @DisplayName("4xx가 이어져도 서킷은 닫힌 채로 남고, 예외는 하위 코드 그대로 전파된다")
     void clientErrorsKeepCircuitClosed() {
+        // given
         WIRE_MOCK.stubFor(get(urlPathEqualTo("/v1/members/1"))
                 .willReturn(aResponse()
                         .withStatus(404)
@@ -296,6 +305,7 @@ class DownstreamCircuitBreakerWireMockTest {
                         .withBody(
                                 "{\"success\":false,\"code\":\"MEMBER404_1\",\"message\":\"회원 없음\",\"result\":null}")));
 
+        // when
         for (int i = 0; i < 12; i++) {
             assertThatThrownBy(() -> memberClientAdapter.getMemberNickname(1L))
                     .isInstanceOf(NoFallbackAvailableException.class)
@@ -305,29 +315,34 @@ class DownstreamCircuitBreakerWireMockTest {
                     .isEqualTo("MEMBER404_1");
         }
 
+        // then
         assertThat(memberState()).isEqualTo(CircuitBreaker.State.CLOSED);
     }
 
     @Test
     @DisplayName("half-open에서 허용된 호출이 성공하면 서킷이 다시 닫힌다")
     void halfOpenSuccessClosesCircuit() {
+        // given
         stubNickname();
         CircuitBreaker member = circuitBreakerRegistry.circuitBreaker(DownstreamServiceNames.MEMBER);
         member.transitionToOpenState();
         // wait-duration-in-open-state가 지난 상황
         member.transitionToHalfOpenState();
 
+        // when
         // yml permitted-number-of-calls-in-half-open-state: 3. 캐시가 막지 않도록 회원을 바꿔 부른다
         for (long memberId = 1; memberId <= 3; memberId++) {
             memberClientAdapter.getMemberNickname(memberId);
         }
 
+        // then
         assertThat(member.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
     }
 
     @Test
     @DisplayName("half-open에서 다시 실패하면 서킷이 다시 열린다")
     void halfOpenFailureReopensCircuit() {
+        // given
         WIRE_MOCK.stubFor(get(urlPathEqualTo("/v1/members/1"))
                 .willReturn(aResponse()
                         .withStatus(503)
@@ -337,16 +352,19 @@ class DownstreamCircuitBreakerWireMockTest {
         member.transitionToOpenState();
         member.transitionToHalfOpenState();
 
+        // when
         for (int i = 0; i < 3; i++) {
             memberClientAdapter.getMemberNickname(1L);
         }
 
+        // then
         assertThat(member.getState()).isEqualTo(CircuitBreaker.State.OPEN);
     }
 
     @Test
     @DisplayName("서킷은 하위 서비스마다 따로 열린다(member가 열려도 post는 호출된다)")
     void circuitsAreIsolatedPerService() {
+        // given
         circuitBreakerRegistry.circuitBreaker(DownstreamServiceNames.MEMBER).transitionToOpenState();
         WIRE_MOCK.stubFor(
                 get(urlPathEqualTo("/v1/posts/images/presigned-url"))
@@ -354,9 +372,9 @@ class DownstreamCircuitBreakerWireMockTest {
                                 okJson(
                                         "{\"success\":true,\"code\":\"COMMON200\",\"message\":\"OK\",\"result\":{\"url\":\"https://s3/x\",\"imageKey\":\"x\"}}")));
 
+        // when & then
         assertThat(postClient.getPresignedUrl("a.png", "image/png").result().imageKey())
                 .isEqualTo("x");
-
         assertThat(circuitBreakerRegistry
                         .circuitBreaker(DownstreamServiceNames.POST)
                         .getState())
@@ -368,12 +386,13 @@ class DownstreamCircuitBreakerWireMockTest {
     @Test
     @DisplayName("yml에 없는 이름의 Feign 클라이언트는 첫 호출에서 예외를 던지고, 하위 서비스를 부르지 않으며 서킷을 새로 만들지 않는다")
     void unknownServiceNameThrowsWithoutCreatingCircuit() {
+        // given
         WIRE_MOCK.stubFor(get(anyUrl()).willReturn(okJson("{\"success\":true,\"result\":\"ok\"}")));
 
+        // when & then
         assertThatThrownBy(() -> unknownServiceClient.call())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(UNKNOWN_SERVICE);
-
         WIRE_MOCK.verify(0, anyRequestedFor(anyUrl()));
         assertThat(circuitBreakerRegistry.find(UNKNOWN_SERVICE)).isEmpty();
     }
@@ -381,6 +400,7 @@ class DownstreamCircuitBreakerWireMockTest {
     @Test
     @DisplayName("모든 @FeignClient의 name이 yml 서킷 instances에 있다")
     void everyFeignClientNameHasCircuit() {
+        // given
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false) {
             @Override
             protected boolean isCandidateComponent(AnnotatedBeanDefinition beanDefinition) {
@@ -389,6 +409,7 @@ class DownstreamCircuitBreakerWireMockTest {
         };
         scanner.addIncludeFilter(new AnnotationTypeFilter(FeignClient.class));
 
+        // when
         Set<String> clientNames = scanner.findCandidateComponents("com.traveler.web").stream()
                 .map(BeanDefinition::getBeanClassName)
                 // 이 테스트의 UnknownServiceClient는 일부러 없는 이름을 쓴다
@@ -396,6 +417,7 @@ class DownstreamCircuitBreakerWireMockTest {
                 .map(DownstreamCircuitBreakerWireMockTest::feignClientName)
                 .collect(Collectors.toSet());
 
+        // then
         assertThat(clientNames).isNotEmpty().allSatisfy(name -> assertThat(circuitBreakerRegistry.find(name))
                 .as("서킷 이름: %s", name)
                 .isPresent());

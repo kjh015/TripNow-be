@@ -18,7 +18,7 @@ import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 
 /** 경로·메서드별로 처음 맞는 라우트(= 거치는 필터 묶음)를 확인한다. 라우트는 application.yml 나열 순서로 고른다. */
-class GatewayRouteMappingTest extends IntegrationTestSupport {
+class GatewayRouteMappingIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
     private RouteLocator routeLocator;
@@ -50,9 +50,11 @@ class GatewayRouteMappingTest extends IntegrationTestSupport {
         "DELETE, /api/v1/admin/posts/1,                 web-api-service-admin",
     })
     void matchesRoute(String method, String path, String expectedRouteId) {
+        // given
         MockServerWebExchange exchange =
                 MockServerWebExchange.from(MockServerHttpRequest.method(HttpMethod.valueOf(method), path));
 
+        // when
         List<String> matched = routeLocator
                 .getRoutes()
                 .filterWhen(route -> route.getPredicate().apply(exchange))
@@ -60,6 +62,7 @@ class GatewayRouteMappingTest extends IntegrationTestSupport {
                 .collectList()
                 .block();
 
+        // then
         assertThat(matched).isNotEmpty();
         assertThat(matched.getFirst()).isEqualTo(expectedRouteId);
     }
@@ -67,12 +70,14 @@ class GatewayRouteMappingTest extends IntegrationTestSupport {
     @Test
     @DisplayName("RateLimitRouteValidator가 보는 GatewayProperties에 yml의 RateLimitFilter 라우트가 모두 들어 있다")
     void validatorSeesRateLimitRoutes() {
+        // when
         List<String> rateLimitedRouteIds = gatewayProperties.getRoutes().stream()
                 .filter(route ->
                         route.getFilters().stream().anyMatch(filter -> "RateLimitFilter".equals(filter.getName())))
                 .map(RouteDefinition::getId)
                 .toList();
 
+        // then
         assertThat(rateLimitedRouteIds)
                 .containsExactlyInAnyOrder(
                         "web-api-service-signup",

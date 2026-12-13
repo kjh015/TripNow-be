@@ -34,10 +34,13 @@ class PostSearchCommandServiceIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("(버전 없는 메시지) 생성 메시지로 문서를 만들고 초성 필드와 통계 기본값을 채운다")
     void createDocument() {
+        // given
         long postId = nextId();
 
+        // when
         commandService.createDocument(created(postId, "경주 황리단길"));
 
+        // then
         PostDocument doc = postDocumentRepository.findById(postId).orElseThrow();
         assertThat(doc.getTitle()).isEqualTo("경주 황리단길");
         assertThat(doc.getTitleChosung()).isEqualTo(HangulUtils.extractChosung("경주 황리단길"));
@@ -49,13 +52,16 @@ class PostSearchCommandServiceIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("(버전 없는 메시지) 같은 생성 메시지를 두 번 받아도 문서는 하나이고 내용이 같다")
     void createDocumentTwice() {
+        // given
         long postId = nextId();
         long memberId = nextId();
         PostSearchMessage.CreatedDTO message = created(postId, memberId, "중복 수신");
 
+        // when
         commandService.createDocument(message);
         commandService.createDocument(message);
 
+        // then
         assertThat(postDocumentRepository.findAllByIdIn(List.of(postId))).hasSize(1);
         assertThat(postDocumentRepository.findById(postId).orElseThrow().getTitle())
                 .isEqualTo("중복 수신");
@@ -64,12 +70,15 @@ class PostSearchCommandServiceIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("(버전 없는 메시지) 부분 갱신은 메시지에 담긴 필드만 바꾸고 나머지는 유지한다")
     void updateDocumentPartially() {
+        // given
         long postId = nextId();
         commandService.createDocument(created(postId, "원래 제목"));
 
+        // when
         commandService.updateDocument(new PostSearchMessage.UpdatedDTO(
                 postId, null, "바뀐 제목", null, null, null, null, null, null, READABLE_TIMESTAMP, null, null));
 
+        // then
         PostDocument doc = postDocumentRepository.findById(postId).orElseThrow();
         assertThat(doc.getTitle()).isEqualTo("바뀐 제목");
         assertThat(doc.getContent()).isEqualTo("본문");
@@ -79,13 +88,16 @@ class PostSearchCommandServiceIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("통계 갱신은 카운트와 인기 점수를 함께 저장하고, 같은 메시지를 다시 받아도 값이 같다")
     void updateStatisticsIsIdempotent() {
+        // given
         long postId = nextId();
         commandService.createDocument(created(postId, "통계"));
         PostSearchMessage.StatUpdatedDTO stat = new PostSearchMessage.StatUpdatedDTO(postId, 4.0, 2L, 3L, 10L, 1_000L);
 
+        // when
         commandService.updateStatistics(stat);
         commandService.updateStatistics(stat);
 
+        // then
         PostDocument doc = postDocumentRepository.findById(postId).orElseThrow();
         assertThat(doc.getLikeCount()).isEqualTo(3L);
         assertThat(doc.getCommentCount()).isEqualTo(2L);
@@ -117,12 +129,15 @@ class PostSearchCommandServiceIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("(버전 없는 메시지) 같은 삭제 메시지를 두 번 받아도 예외 없이 문서가 없는 상태로 끝난다")
     void deleteDocumentTwice() {
+        // given
         long postId = nextId();
         commandService.createDocument(created(postId, "삭제"));
 
+        // when
         commandService.deleteDocument(new PostSearchMessage.DeletedDTO(postId, null, null));
         commandService.deleteDocument(new PostSearchMessage.DeletedDTO(postId, null, null));
 
+        // then
         assertThat(postDocumentRepository.findById(postId)).isEmpty();
     }
 

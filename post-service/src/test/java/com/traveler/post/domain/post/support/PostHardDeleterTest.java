@@ -57,14 +57,17 @@ class PostHardDeleterTest {
     @Test
     @DisplayName("이미지·좋아요·댓글·통계·장소가 달린 소프트 삭제 게시글을 영구 삭제하면 자식 행이 모두 지워진다")
     void hardDeleteRemovesChildRows() {
+        // given
         Post target = persistPostWithChildren(true);
         Post other = persistPostWithChildren(false);
         Long targetPlaceId = target.getTravelPlace().getId();
         em.flush();
         em.clear();
 
+        // when
         List<String> imageKeys = postHardDeleter.hardDelete(List.of(target.getId()));
 
+        // then
         assertThat(imageKeys).containsExactlyInAnyOrder(MEMBER_1_KEY, MEMBER_1_KEY_2);
         assertThat(count("SELECT COUNT(*) FROM post WHERE id = ?1", target.getId()))
                 .isZero();
@@ -78,7 +81,6 @@ class PostHardDeleterTest {
                 .isZero();
         assertThat(count("SELECT COUNT(*) FROM travel_place WHERE id = ?1", targetPlaceId))
                 .isZero();
-
         // 다른 게시글은 그대로
         assertThat(count("SELECT COUNT(*) FROM post WHERE id = ?1", other.getId()))
                 .isEqualTo(1);
@@ -95,12 +97,15 @@ class PostHardDeleterTest {
     @Test
     @DisplayName("소프트 삭제되지 않은 게시글(어드민 즉시 영구 삭제)도 자식 행과 함께 지워진다")
     void hardDeleteActivePost() {
+        // given
         Post target = persistPostWithChildren(false);
         em.flush();
         em.clear();
 
+        // when
         postHardDeleter.hardDelete(List.of(target.getId()));
 
+        // then
         assertThat(count("SELECT COUNT(*) FROM post WHERE id = ?1", target.getId()))
                 .isZero();
         assertThat(count("SELECT COUNT(*) FROM comment WHERE post_id = ?1", target.getId()))

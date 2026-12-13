@@ -13,6 +13,7 @@ class PostTest {
     @Test
     @DisplayName("새 게시글의 본문 버전은 0이다")
     void newPostStartsAtZero() {
+        // when & then
         assertThat(PostFixture.post(1L).getContentVersion()).isZero();
     }
 
@@ -34,22 +35,28 @@ class PostTest {
     @Test
     @DisplayName("제목·본문이 같아도 수정하면 버전이 오른다(장소·이미지만 바뀐 수정)")
     void updateWithSameTextIncreasesVersion() {
+        // given
         Post post = PostFixture.post(1L);
 
+        // when
         post.update(post.getTitle(), post.getContent());
 
+        // then
         assertThat(post.getContentVersion()).isEqualTo(1L);
     }
 
     @Test
     @DisplayName("이미 삭제된 글의 삭제는 아무것도 바꾸지 않고 버전도 그대로다")
     void deleteTwiceKeepsVersion() {
+        // given
         Post post = PostFixture.post(1L);
         post.delete();
         long version = post.getContentVersion();
 
+        // when
         post.delete();
 
+        // then
         assertThat(post.getContentVersion()).isEqualTo(version);
     }
 

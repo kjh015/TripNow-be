@@ -84,13 +84,16 @@ class AdminMemberCommandServiceTest {
 
     @Test
     @DisplayName("관리자 권한을 부여하면 요청 관리자와 대상 회원을 AUDIT 로거로 남긴다")
-    void grantAdminRole_writesAuditLog(CapturedOutput output) {
+    void grantAdminRoleWritesAuditLog(CapturedOutput output) {
+        // given
         // 요청 스레드에서는 UserContextInterceptor가 MDC에 요청 사용자 ID를 넣는다
         MDC.put(MdcKeys.USER_ID, String.valueOf(ADMIN_ID));
         given(memberRepository.findByIdWithRoles(MEMBER_ID)).willReturn(Optional.of(member));
 
+        // when
         adminMemberCommandService.grantAdminRole(MEMBER_ID);
 
+        // then
         assertThat(member.getRoleTypes()).contains(RoleType.ROLE_ADMIN);
         assertThat(output)
                 .contains("AUDIT")
@@ -99,9 +102,11 @@ class AdminMemberCommandServiceTest {
 
     @Test
     @DisplayName("강제 탈퇴하면 대상 회원의 리프레시 토큰을 지운다")
-    void deleteMember_deletesRefreshToken() {
+    void deleteMemberDeletesRefreshToken() {
+        // when
         adminMemberCommandService.deleteMember(MEMBER_ID);
 
+        // then
         assertThat(member.isDeleted()).isTrue();
         verify(refreshTokenRepository).deleteByMemberId(MEMBER_ID);
         verify(tokenBlacklistRepository, never()).save(anyString(), anyLong());
@@ -109,9 +114,11 @@ class AdminMemberCommandServiceTest {
 
     @Test
     @DisplayName("강제 탈퇴하면 관리자 탈퇴(ADMIN) 이벤트를 발행한다")
-    void deleteMember_publishesWithdrawnEvent() {
+    void deleteMemberPublishesWithdrawnEvent() {
+        // when
         adminMemberCommandService.deleteMember(MEMBER_ID);
 
+        // then
         verify(eventPublisher)
                 .publishEvent(new MemberEvent.Withdrawn(
                         new MemberMessage.WithdrawnDTO(MEMBER_ID, member.getDeletedAt(), WithdrawalReason.ADMIN)));
@@ -119,26 +126,30 @@ class AdminMemberCommandServiceTest {
 
     @Test
     @DisplayName("이미 탈퇴한 회원을 강제 탈퇴하면 MEMBER_ALREADY_DELETED로 실패하고 이벤트를 다시 보내지 않는다")
-    void deleteMember_alreadyDeleted_fails() {
+    void deleteMemberFailsWhenAlreadyDeleted() {
+        // given
         member.delete();
 
+        // when & then
         assertThatThrownBy(() -> adminMemberCommandService.deleteMember(MEMBER_ID))
-                .isInstanceOf(MemberServiceException.class)
-                .extracting("code")
-                .isEqualTo(MemberServiceErrorCode.MEMBER_ALREADY_DELETED);
+                .isInstanceOfSatisfying(MemberServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(MemberServiceErrorCode.MEMBER_ALREADY_DELETED));
         verify(eventPublisher, never()).publishEvent(any(Object.class));
         verify(refreshTokenRepository, never()).deleteByMemberId(anyLong());
     }
 
     @Test
     @DisplayName("리프레시 토큰 삭제 중 Redis 예외가 나도 강제 탈퇴는 성공한다")
-    void deleteMember_redisFailure_stillSucceeds() {
+    void deleteMemberStillSucceedsWhenRedisFails() {
+        // given
         willThrow(new RedisConnectionFailureException("down"))
                 .given(refreshTokenRepository)
                 .deleteByMemberId(MEMBER_ID);
 
+        // when
         AdminMemberResponse.DeleteDTO result = adminMemberCommandService.deleteMember(MEMBER_ID);
 
+        // then
         assertThat(member.isDeleted()).isTrue();
         assertThat(result.memberId()).isEqualTo(MEMBER_ID);
     }

@@ -62,42 +62,53 @@ class MemberClientAdapterTest {
 
         @Test
         @DisplayName("성공하면 실제 닉네임을 채우고, 응답에 없는 회원은 기본 닉네임으로 채운다")
-        void success_fillsMissingWithDefault() {
-            given(memberClient.getMemberProfiles(anySet()))
+        void fillsMissingWithDefaultWhenSuccess() {
+            // given
+            given(memberClient.getMemberProfiles(Set.of(1L, 2L)))
                     .willReturn(ApiResponse.onSuccess(SuccessCode.OK, List.of(profile(1L, "여행자"))));
 
+            // when
             Map<Long, String> result = memberClientAdapter.getNicknameMap(Set.of(1L, 2L));
 
+            // then
             assertThat(result).containsExactlyInAnyOrderEntriesOf(Map.of(1L, "여행자", 2L, DEFAULT_NICKNAME));
         }
 
         @Test
         @DisplayName("member-service가 5xx를 반환하면 모든 회원을 기본 닉네임으로 채운다")
-        void serverError_fallsBackToDefault() {
+        void fallsBackToDefaultWhenServerError() {
+            // given
             given(memberClient.getMemberProfiles(anySet())).willThrow(wrapped(serviceException(503)));
 
+            // when
             Map<Long, String> result = memberClientAdapter.getNicknameMap(Set.of(1L, 2L));
 
+            // then
             assertThat(result).containsExactlyInAnyOrderEntriesOf(Map.of(1L, DEFAULT_NICKNAME, 2L, DEFAULT_NICKNAME));
         }
 
         @Test
         @DisplayName("타임아웃·연결 실패(RetryableException)면 기본 닉네임으로 채운다")
-        void networkError_fallsBackToDefault() {
+        void fallsBackToDefaultWhenNetworkError() {
+            // given
             given(memberClient.getMemberProfiles(anySet())).willThrow(wrapped(retryableException()));
 
+            // when
             Map<Long, String> result = memberClientAdapter.getNicknameMap(Set.of(1L));
 
+            // then
             assertThat(result).containsExactly(Map.entry(1L, DEFAULT_NICKNAME));
         }
 
         @Test
         @DisplayName("member-service가 4xx를 반환하면 예외를 그대로 전파한다")
-        void clientError_propagates() {
+        void propagatesWhenClientError() {
+            // given
             WebApiServiceException exception = serviceException(400);
             NoFallbackAvailableException wrapped = wrapped(exception);
             given(memberClient.getMemberProfiles(anySet())).willThrow(wrapped);
 
+            // when & then
             assertThatThrownBy(() -> memberClientAdapter.getNicknameMap(Set.of(1L)))
                     .isSameAs(wrapped)
                     .cause()
@@ -106,25 +117,31 @@ class MemberClientAdapterTest {
 
         @Test
         @DisplayName("서킷이 열려 있으면 모든 회원을 기본 닉네임으로 채운다")
-        void circuitOpen_fallsBackToDefault() {
+        void fallsBackToDefaultWhenCircuitOpen() {
+            // given
             given(memberClient.getMemberProfiles(anySet())).willThrow(wrapped(callNotPermitted()));
 
+            // when
             Map<Long, String> result = memberClientAdapter.getNicknameMap(Set.of(1L, 2L));
 
+            // then
             assertThat(result).containsExactlyInAnyOrderEntriesOf(Map.of(1L, DEFAULT_NICKNAME, 2L, DEFAULT_NICKNAME));
         }
 
         @Test
         @DisplayName("memberId가 null인 항목도 기본 닉네임으로 채운다")
-        void nullMemberId_filledWithDefault() {
+        void fillsWithDefaultWhenMemberIdNull() {
+            // given
             given(memberClient.getMemberProfiles(anySet()))
                     .willReturn(ApiResponse.onSuccess(SuccessCode.OK, List.of(profile(1L, "여행자"))));
             Set<Long> memberIds = new HashSet<>();
             memberIds.add(1L);
             memberIds.add(null);
 
+            // when
             Map<Long, String> result = memberClientAdapter.getNicknameMap(memberIds);
 
+            // then
             Map<Long, String> expected = new HashMap<>();
             expected.put(1L, "여행자");
             expected.put(null, DEFAULT_NICKNAME);
@@ -138,28 +155,34 @@ class MemberClientAdapterTest {
 
         @Test
         @DisplayName("성공하면 실제 닉네임을 반환한다")
-        void success_returnsNickname() {
+        void returnsNicknameWhenSuccess() {
+            // given
             given(memberClient.getMemberProfile(anyLong()))
                     .willReturn(ApiResponse.onSuccess(SuccessCode.OK, profile(1L, "여행자")));
 
+            // when & then
             assertThat(memberClientAdapter.getMemberNickname(1L)).isEqualTo("여행자");
         }
 
         @Test
         @DisplayName("member-service가 5xx를 반환하면 기본 닉네임을 반환한다")
-        void serverError_fallsBackToDefault() {
+        void fallsBackToDefaultWhenServerError() {
+            // given
             given(memberClient.getMemberProfile(anyLong())).willThrow(wrapped(serviceException(500)));
 
+            // when & then
             assertThat(memberClientAdapter.getMemberNickname(1L)).isEqualTo(DEFAULT_NICKNAME);
         }
 
         @Test
         @DisplayName("member-service가 4xx를 반환하면 예외를 그대로 전파한다")
-        void clientError_propagates() {
+        void propagatesWhenClientError() {
+            // given
             WebApiServiceException exception = serviceException(404);
             NoFallbackAvailableException wrapped = wrapped(exception);
             given(memberClient.getMemberProfile(anyLong())).willThrow(wrapped);
 
+            // when & then
             assertThatThrownBy(() -> memberClientAdapter.getMemberNickname(1L))
                     .isSameAs(wrapped)
                     .cause()
@@ -168,9 +191,11 @@ class MemberClientAdapterTest {
 
         @Test
         @DisplayName("서킷이 열려 있으면 기본 닉네임을 반환한다")
-        void circuitOpen_fallsBackToDefault() {
+        void fallsBackToDefaultWhenCircuitOpen() {
+            // given
             given(memberClient.getMemberProfile(anyLong())).willThrow(wrapped(callNotPermitted()));
 
+            // when & then
             assertThat(memberClientAdapter.getMemberNickname(1L)).isEqualTo(DEFAULT_NICKNAME);
         }
     }
@@ -181,31 +206,37 @@ class MemberClientAdapterTest {
 
         @Test
         @DisplayName("성공하면 실제 닉네임을 반환한다")
-        void success_returnsNickname() {
+        void returnsNicknameWhenSuccess() {
+            // given
             given(memberClient.getMyProfile())
                     .willReturn(ApiResponse.onSuccess(
                             SuccessCode.OK,
                             new MemberClientResponse.MyProfileDTO(
                                     1L, "traveler", "t@example.com", "여행자", null, null, null, List.of())));
 
+            // when & then
             assertThat(memberClientAdapter.getMyNickname()).isEqualTo("여행자");
         }
 
         @Test
         @DisplayName("타임아웃·연결 실패면 기본 닉네임을 반환한다")
-        void networkError_fallsBackToDefault() {
+        void fallsBackToDefaultWhenNetworkError() {
+            // given
             given(memberClient.getMyProfile()).willThrow(wrapped(retryableException()));
 
+            // when & then
             assertThat(memberClientAdapter.getMyNickname()).isEqualTo(DEFAULT_NICKNAME);
         }
 
         @Test
         @DisplayName("member-service가 4xx를 반환하면 예외를 그대로 전파한다")
-        void clientError_propagates() {
+        void propagatesWhenClientError() {
+            // given
             WebApiServiceException exception = serviceException(401);
             NoFallbackAvailableException wrapped = wrapped(exception);
             given(memberClient.getMyProfile()).willThrow(wrapped);
 
+            // when & then
             assertThatThrownBy(() -> memberClientAdapter.getMyNickname())
                     .isSameAs(wrapped)
                     .cause()
@@ -214,9 +245,11 @@ class MemberClientAdapterTest {
 
         @Test
         @DisplayName("서킷이 열려 있으면 기본 닉네임을 반환한다")
-        void circuitOpen_fallsBackToDefault() {
+        void fallsBackToDefaultWhenCircuitOpen() {
+            // given
             given(memberClient.getMyProfile()).willThrow(wrapped(callNotPermitted()));
 
+            // when & then
             assertThat(memberClientAdapter.getMyNickname()).isEqualTo(DEFAULT_NICKNAME);
         }
     }
@@ -226,39 +259,48 @@ class MemberClientAdapterTest {
     class NicknameCache {
 
         @Test
-        @DisplayName("상세: 한 번 받은 닉네임은 캐시에서 꺼내 member-service를 다시 부르지 않는다")
-        void memberNickname_cacheHit_skipsMemberCall() {
+        @DisplayName("상세 조회에서 한 번 받은 닉네임은 캐시에서 꺼내 member-service를 다시 부르지 않는다")
+        void memberNicknameSkipsMemberCallWhenCacheHit() {
+            // given
             given(memberClient.getMemberProfile(1L))
                     .willReturn(ApiResponse.onSuccess(SuccessCode.OK, profile(1L, "여행자")));
 
+            // when
             memberClientAdapter.getMemberNickname(1L);
             String second = memberClientAdapter.getMemberNickname(1L);
 
+            // then
             assertThat(second).isEqualTo("여행자");
             verify(memberClient, times(1)).getMemberProfile(1L);
         }
 
         @Test
-        @DisplayName("목록: 모두 캐시에 있으면 member-service를 부르지 않는다")
-        void nicknameMap_allHit_skipsMemberCall() {
+        @DisplayName("목록 조회에서 모두 캐시에 있으면 member-service를 부르지 않는다")
+        void nicknameMapSkipsMemberCallWhenAllHit() {
+            // given
             memberNicknameCache.put(1L, "여행자", memberNicknameCache.version());
             memberNicknameCache.put(2L, "산책가", memberNicknameCache.version());
 
+            // when
             Map<Long, String> result = memberClientAdapter.getNicknameMap(Set.of(1L, 2L));
 
+            // then
             assertThat(result).containsExactlyInAnyOrderEntriesOf(Map.of(1L, "여행자", 2L, "산책가"));
             verify(memberClient, never()).getMemberProfiles(anySet());
         }
 
         @Test
-        @DisplayName("목록: 일부만 캐시에 있으면 없는 회원만 member-service에 묻고, 받은 닉네임을 캐시에 넣는다")
-        void nicknameMap_partialHit_fetchesOnlyMissing() {
+        @DisplayName("목록 조회에서 일부만 캐시에 있으면 없는 회원만 member-service에 묻고, 받은 닉네임을 캐시에 넣는다")
+        void nicknameMapFetchesOnlyMissingWhenPartialHit() {
+            // given
             memberNicknameCache.put(1L, "여행자", memberNicknameCache.version());
             given(memberClient.getMemberProfiles(Set.of(2L, 3L)))
                     .willReturn(ApiResponse.onSuccess(SuccessCode.OK, List.of(profile(2L, "산책가"))));
 
+            // when
             Map<Long, String> result = memberClientAdapter.getNicknameMap(Set.of(1L, 2L, 3L));
 
+            // then
             assertThat(result).containsExactlyInAnyOrderEntriesOf(Map.of(1L, "여행자", 2L, "산책가", 3L, DEFAULT_NICKNAME));
             verify(memberClient).getMemberProfiles(Set.of(2L, 3L));
             assertThat(memberNicknameCache.get(2L)).isEqualTo("산책가");
@@ -267,86 +309,104 @@ class MemberClientAdapterTest {
         }
 
         @Test
-        @DisplayName("상세: 장애로 받은 기본 닉네임은 캐시에 넣지 않아, 복구 뒤 바로 실제 닉네임을 받는다")
-        void memberNickname_fallbackNotCached() {
+        @DisplayName("상세 조회에서 장애로 받은 기본 닉네임은 캐시에 넣지 않아, 복구 뒤 바로 실제 닉네임을 받는다")
+        void memberNicknameDoesNotCacheFallback() {
+            // given
             given(memberClient.getMemberProfile(1L))
                     .willThrow(wrapped(serviceException(503)))
                     .willReturn(ApiResponse.onSuccess(SuccessCode.OK, profile(1L, "여행자")));
 
+            // when & then
             assertThat(memberClientAdapter.getMemberNickname(1L)).isEqualTo(DEFAULT_NICKNAME);
             assertThat(memberClientAdapter.getMemberNickname(1L)).isEqualTo("여행자");
             verify(memberClient, times(2)).getMemberProfile(1L);
         }
 
         @Test
-        @DisplayName("목록: 장애로 받은 기본 닉네임은 캐시에 넣지 않는다")
-        void nicknameMap_fallbackNotCached() {
+        @DisplayName("목록 조회에서 장애로 받은 기본 닉네임은 캐시에 넣지 않는다")
+        void nicknameMapDoesNotCacheFallback() {
+            // given
             given(memberClient.getMemberProfiles(anySet())).willThrow(wrapped(retryableException()));
 
+            // when
             memberClientAdapter.getNicknameMap(Set.of(1L, 2L));
 
+            // then
             assertThat(memberNicknameCache.getAll(Set.of(1L, 2L))).isEmpty();
         }
 
         @Test
-        @DisplayName("상세: member 조회 중에 닉네임이 바뀌어 캐시가 지워지면, 그 조회 결과(수정 전 닉네임)는 저장하지 않는다")
-        void memberNickname_evictedDuringFetch_notCached() {
+        @DisplayName("상세 조회로 member를 부르는 중에 닉네임이 바뀌어 캐시가 지워지면, 그 조회 결과(수정 전 닉네임)는 저장하지 않는다")
+        void memberNicknameDoesNotCacheWhenEvictedDuringFetch() {
+            // given
             given(memberClient.getMemberProfile(1L)).willAnswer(invocation -> {
                 memberNicknameCache.evict(1L); // 다른 요청의 닉네임 변경이 이 조회보다 먼저 끝남
                 return ApiResponse.onSuccess(SuccessCode.OK, profile(1L, "수정 전 닉네임"));
             });
 
+            // when & then
             assertThat(memberClientAdapter.getMemberNickname(1L)).isEqualTo("수정 전 닉네임");
             assertThat(memberNicknameCache.get(1L)).isNull();
         }
 
         @Test
-        @DisplayName("목록: member 조회 중에 캐시가 지워지면 그 조회 결과는 저장하지 않는다")
-        void nicknameMap_evictedDuringFetch_notCached() {
+        @DisplayName("목록 조회로 member를 부르는 중에 캐시가 지워지면 그 조회 결과는 저장하지 않는다")
+        void nicknameMapDoesNotCacheWhenEvictedDuringFetch() {
+            // given
             given(memberClient.getMemberProfiles(anySet())).willAnswer(invocation -> {
                 memberNicknameCache.evict(1L);
                 return ApiResponse.onSuccess(SuccessCode.OK, List.of(profile(1L, "수정 전 닉네임"), profile(2L, "산책가")));
             });
 
+            // when
             memberClientAdapter.getNicknameMap(Set.of(1L, 2L));
 
+            // then
             assertThat(memberNicknameCache.getAll(Set.of(1L, 2L))).isEmpty();
         }
 
         @Test
         @DisplayName("회원 정보 수정이 성공하면 그 회원의 캐시 항목을 지운다")
-        void updateMember_evicts() {
+        void updateMemberEvictsCache() {
+            // given
             memberNicknameCache.put(1L, "여행자", memberNicknameCache.version());
             given(memberClient.updateMember(any()))
                     .willReturn(ApiResponse.onSuccess(
                             SuccessCode.OK, new MemberClientResponse.UpdateDTO(1L, Instant.now())));
 
+            // when
             memberClientAdapter.updateMember(null);
 
+            // then
             assertThat(memberNicknameCache.get(1L)).isNull();
         }
 
         @Test
         @DisplayName("회원 정보 수정이 실패하면 캐시 항목을 그대로 둔다")
-        void updateMember_failure_keepsCache() {
+        void updateMemberKeepsCacheWhenFails() {
+            // given
             memberNicknameCache.put(1L, "여행자", memberNicknameCache.version());
             NoFallbackAvailableException exception = wrapped(serviceException(400));
             given(memberClient.updateMember(any())).willThrow(exception);
 
+            // when & then
             assertThatThrownBy(() -> memberClientAdapter.updateMember(null)).isSameAs(exception);
             assertThat(memberNicknameCache.get(1L)).isEqualTo("여행자");
         }
 
         @Test
         @DisplayName("탈퇴가 성공하면 그 회원의 캐시 항목을 지운다")
-        void withdraw_evicts() {
+        void withdrawEvictsCache() {
+            // given
             memberNicknameCache.put(1L, "여행자", memberNicknameCache.version());
             given(memberClient.withdraw())
                     .willReturn(ApiResponse.onSuccess(
                             SuccessCode.OK, new MemberClientResponse.WithdrawDTO(1L, Instant.now())));
 
+            // when
             memberClientAdapter.withdraw();
 
+            // then
             assertThat(memberNicknameCache.get(1L)).isNull();
         }
     }

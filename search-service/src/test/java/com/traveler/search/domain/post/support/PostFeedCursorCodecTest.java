@@ -23,8 +23,10 @@ class PostFeedCursorCodecTest {
     @Test
     @DisplayName("sort 값을 인코딩했다가 그대로 읽는다. 작은 정수도 Long으로 돌아온다")
     void roundTrip() {
+        // when
         String cursor = codec.encode(PostSortType.STAR_AVG, Sort.Direction.ASC, List.of(4.5, 1760000000000L, 7L));
 
+        // then
         assertThat(cursor).matches("[A-Za-z0-9_-]+");
         assertThat(codec.decode(cursor, PostSortType.STAR_AVG, Sort.Direction.ASC))
                 .containsExactly(4.5, 1760000000000L, 7L);
@@ -33,24 +35,30 @@ class PostFeedCursorCodecTest {
     @Test
     @DisplayName("정렬 기준이 요청과 다르면 거부한다")
     void rejectsDifferentSort() {
+        // given
         String cursor = codec.encode(PostSortType.LATEST, Sort.Direction.DESC, List.of(1L, 2L));
 
+        // when & then
         assertInvalid(() -> codec.decode(cursor, PostSortType.ACCURACY, Sort.Direction.DESC));
     }
 
     @Test
     @DisplayName("정렬 방향이 요청과 다르면 거부한다")
     void rejectsDifferentDirection() {
+        // given
         String cursor = codec.encode(PostSortType.LATEST, Sort.Direction.DESC, List.of(1L, 2L));
 
+        // when & then
         assertInvalid(() -> codec.decode(cursor, PostSortType.LATEST, Sort.Direction.ASC));
     }
 
     @Test
     @DisplayName("sort 값 개수가 정렬 키 개수와 다르면 거부한다")
     void rejectsWrongValueCount() {
+        // given
         String cursor = codec.encode(PostSortType.POPULAR, Sort.Direction.DESC, List.of(1.0, 2L));
 
+        // when & then
         assertInvalid(() -> codec.decode(cursor, PostSortType.POPULAR, Sort.Direction.DESC));
     }
 
@@ -64,6 +72,7 @@ class PostFeedCursorCodecTest {
             })
     @DisplayName("해석할 수 없는 cursor는 거부한다")
     void rejectsMalformed(String cursor) {
+        // when & then
         assertInvalid(() -> codec.decode(cursor, PostSortType.LATEST, Sort.Direction.DESC));
     }
 
@@ -71,9 +80,11 @@ class PostFeedCursorCodecTest {
     @ValueSource(strings = {"\"abc\"", "null", "true", "99999999999999999999"})
     @DisplayName("sort 값이 숫자가 아니면 ES에 보내지 않고 거부한다")
     void rejectsNonNumericValue(String value) {
+        // given
         String json = "{\"sort\":\"LATEST\",\"direction\":\"DESC\",\"values\":[" + value + ",1]}";
         String cursor = Base64.getUrlEncoder().withoutPadding().encodeToString(json.getBytes(StandardCharsets.UTF_8));
 
+        // when & then
         assertInvalid(() -> codec.decode(cursor, PostSortType.LATEST, Sort.Direction.DESC));
     }
 

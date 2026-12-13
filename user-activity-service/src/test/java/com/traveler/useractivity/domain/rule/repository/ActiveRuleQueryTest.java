@@ -63,26 +63,30 @@ class ActiveRuleQueryTest {
     @Test
     @DisplayName("삭제되지 않은 프로세스의 활성 규칙은 조회된다")
     void activeRulesOfLiveProcessAreFound() {
+        // given
         Long logProcessId = persistProcessWithActiveRules("live-process");
 
+        // when & then
         assertActiveRuleCounts(logProcessId, 1);
     }
 
     @Test
     @DisplayName("소프트 삭제된 프로세스의 규칙은 활성 상태여도 조회되지 않는다")
     void activeRulesOfDeletedProcessAreNotFound() {
+        // given
         Long logProcessId = persistProcessWithActiveRules("deleted-process");
-
         em.find(LogProcess.class, logProcessId).delete();
         em.flush();
         em.clear();
 
+        // when & then
         assertActiveRuleCounts(logProcessId, 0);
     }
 
     @Test
     @DisplayName("필터·중복 제거 규칙의 내용은 JSON 컬럼에 저장되고 같은 값으로 읽힌다")
     void ruleDefinitionsSurviveJsonColumn() {
+        // given
         LogProcess logProcess = LogProcess.builder().name("json-column").build();
         em.persist(logProcess);
         List<FilterToken> tokens = List.of(
@@ -110,6 +114,7 @@ class ActiveRuleQueryTest {
         em.flush();
         em.clear();
 
+        // when & then
         assertThat(filterRuleRepository
                         .findAllByLogProcessIdAndLogProcessIsDeletedFalseAndIsActiveTrueOrderByIdAsc(logProcess.getId())
                         .getFirst()

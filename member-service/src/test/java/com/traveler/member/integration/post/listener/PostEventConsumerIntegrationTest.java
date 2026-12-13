@@ -84,6 +84,7 @@ class PostEventConsumerIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("정리 미완료 조회는 탈퇴 후 30분이 지난 PENDING 회원만 돌려준다")
     void pendingWithdrawalQueryReturnsOnlyStalePending() throws Exception {
+        // given
         Long stale = withdrawnMember("content-pending");
         Long recent = withdrawnMember("content-recent");
         Long done = withdrawnMember("content-finished");
@@ -92,9 +93,11 @@ class PostEventConsumerIntegrationTest extends IntegrationTestSupport {
         withdrawnBefore(stale, 31);
         withdrawnBefore(done, 31);
 
+        // when
         PageResponse<AdminMemberResponse.PendingWithdrawalDTO> pending =
                 adminMemberQueryService.getPendingWithdrawals(PageRequest.of(0, 1000));
 
+        // then
         assertThat(pending.content())
                 .extracting(AdminMemberResponse.PendingWithdrawalDTO::memberId)
                 .contains(stale)

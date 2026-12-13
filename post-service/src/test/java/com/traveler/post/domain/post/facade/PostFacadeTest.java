@@ -26,6 +26,7 @@ import com.traveler.post.global.s3.S3Service;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
@@ -47,83 +48,101 @@ class PostFacadeTest {
     }
 
     @Test
-    @DisplayName("생성: 확정한 posts/ 키로 저장한다")
+    @DisplayName("게시글을 생성하면 확정한 posts/ 키로 저장한다")
     void createSavesConfirmedKeys() {
+        // given
         PostRequest.CreateDTO dto = createDto(List.of(MEMBER_1_TEMP_KEY));
 
+        // when
         facade.createPost(MEMBER_ID, dto);
 
+        // then
         List<String> copiedKeys = copiedKeys(1);
         verify(postService).createPost(MEMBER_ID, dto, copiedKeys);
         verify(s3Service, never()).deleteFilesByKeys(any());
     }
 
     @Test
-    @DisplayName("생성: 저장이 실패하면 복사한 키만 지우고 temp/ 원본은 지우지 않는다")
+    @DisplayName("게시글 생성 중 저장이 실패하면 복사한 키만 지우고 temp/ 원본은 지우지 않는다")
     void createFailureDeletesOnlyCopies() {
+        // given
         PostRequest.CreateDTO dto = createDto(List.of(MEMBER_1_TEMP_KEY, MEMBER_1_TEMP_KEY_2));
         given(postService.createPost(any(), any(), any())).willThrow(new IllegalStateException("db"));
 
+        // when & then
         assertThatThrownBy(() -> facade.createPost(MEMBER_ID, dto)).isInstanceOf(IllegalStateException.class);
-
         List<String> copiedKeys = copiedKeys(2);
         verify(s3Service).deleteFilesByKeys(copiedKeys);
     }
 
-    @Test
-    @DisplayName("수정: 저장이 실패하면 이번 요청에서 복사한 키만 지운다")
-    void updateFailureKeepsAttachedKeys() {
-        PostRequest.UpdateDTO dto = updateDto(List.of(MEMBER_1_KEY, MEMBER_1_TEMP_KEY_2));
-        given(postService.getOwnedImageKeys(POST_ID, MEMBER_ID)).willReturn(List.of(MEMBER_1_KEY));
-        given(postService.updatePost(any(), any(), any(), any(), any())).willThrow(new IllegalStateException("db"));
+    @Nested
+    @DisplayName("게시글 수정")
+    class UpdatePost {
 
-        assertThatThrownBy(() -> facade.updatePost(POST_ID, MEMBER_ID, dto)).isInstanceOf(IllegalStateException.class);
+        @Test
+        @DisplayName("저장이 실패하면 이번 요청에서 복사한 키만 지운다")
+        void updateFailureKeepsAttachedKeys() {
+            // given
+            PostRequest.UpdateDTO dto = updateDto(List.of(MEMBER_1_KEY, MEMBER_1_TEMP_KEY_2));
+            given(postService.getOwnedImageKeys(POST_ID, MEMBER_ID)).willReturn(List.of(MEMBER_1_KEY));
+            given(postService.updatePost(any(), any(), any(), any(), any())).willThrow(new IllegalStateException("db"));
 
-        List<String> copiedKeys = copiedKeys(1);
-        verify(s3Service).deleteFilesByKeys(copiedKeys);
-    }
+            // when & then
+            assertThatThrownBy(() -> facade.updatePost(POST_ID, MEMBER_ID, dto))
+                    .isInstanceOf(IllegalStateException.class);
+            List<String> copiedKeys = copiedKeys(1);
+            verify(s3Service).deleteFilesByKeys(copiedKeys);
+        }
 
-    @Test
-    @DisplayName("수정: 복사한 키를 함께 넘긴다")
-    void updatePassesCopiedKeys() {
-        PostRequest.UpdateDTO dto = updateDto(List.of(MEMBER_1_KEY, MEMBER_1_TEMP_KEY_2));
-        given(postService.getOwnedImageKeys(POST_ID, MEMBER_ID)).willReturn(List.of(MEMBER_1_KEY));
+        @Test
+        @DisplayName("복사한 키를 함께 넘긴다")
+        void updatePassesCopiedKeys() {
+            // given
+            PostRequest.UpdateDTO dto = updateDto(List.of(MEMBER_1_KEY, MEMBER_1_TEMP_KEY_2));
+            given(postService.getOwnedImageKeys(POST_ID, MEMBER_ID)).willReturn(List.of(MEMBER_1_KEY));
 
-        facade.updatePost(POST_ID, MEMBER_ID, dto);
+            // when
+            facade.updatePost(POST_ID, MEMBER_ID, dto);
 
-        String copiedKey = copiedKeys(1).getFirst();
-        verify(postService)
-                .updatePost(
-                        eq(POST_ID),
-                        eq(MEMBER_ID),
-                        eq(dto),
-                        eq(List.of(MEMBER_1_KEY, copiedKey)),
-                        eq(List.of(copiedKey)));
-    }
+            // then
+            String copiedKey = copiedKeys(1).getFirst();
+            verify(postService)
+                    .updatePost(
+                            eq(POST_ID),
+                            eq(MEMBER_ID),
+                            eq(dto),
+                            eq(List.of(MEMBER_1_KEY, copiedKey)),
+                            eq(List.of(copiedKey)));
+        }
 
-    @Test
-    @DisplayName("수정: 타인 게시글이면 S3를 호출하지 않는다")
-    void updateRejectsNonOwnerBeforeS3() {
-        given(postService.getOwnedImageKeys(POST_ID, MEMBER_ID))
-                .willThrow(new PostServiceException(ErrorCode.FORBIDDEN));
+        @Test
+        @DisplayName("타인 게시글이면 S3를 호출하지 않는다")
+        void updateRejectsNonOwnerBeforeS3() {
+            // given
+            given(postService.getOwnedImageKeys(POST_ID, MEMBER_ID))
+                    .willThrow(new PostServiceException(ErrorCode.FORBIDDEN));
 
-        assertThatThrownBy(() -> facade.updatePost(POST_ID, MEMBER_ID, updateDto(List.of(MEMBER_1_TEMP_KEY))))
-                .isInstanceOf(PostServiceException.class);
+            // when & then
+            assertThatThrownBy(() -> facade.updatePost(POST_ID, MEMBER_ID, updateDto(List.of(MEMBER_1_TEMP_KEY))))
+                    .isInstanceOf(PostServiceException.class);
+            verify(s3Service, never()).copyObject(any(), any());
+            verify(postService, never()).updatePost(any(), any(), any(), any(), any());
+        }
 
-        verify(s3Service, never()).copyObject(any(), any());
-        verify(postService, never()).updatePost(any(), any(), any(), any(), any());
-    }
+        @Test
+        @DisplayName("images가 null이면 S3를 호출하지 않고 null을 넘긴다")
+        void updateWithoutImagesSkipsS3() {
+            // given
+            PostRequest.UpdateDTO dto = updateDto(null);
+            given(postService.getOwnedImageKeys(POST_ID, MEMBER_ID)).willReturn(List.of(MEMBER_1_KEY));
 
-    @Test
-    @DisplayName("수정: images가 null이면 S3를 호출하지 않고 null을 넘긴다")
-    void updateWithoutImagesSkipsS3() {
-        PostRequest.UpdateDTO dto = updateDto(null);
-        given(postService.getOwnedImageKeys(POST_ID, MEMBER_ID)).willReturn(List.of(MEMBER_1_KEY));
+            // when
+            facade.updatePost(POST_ID, MEMBER_ID, dto);
 
-        facade.updatePost(POST_ID, MEMBER_ID, dto);
-
-        verify(postService).updatePost(POST_ID, MEMBER_ID, dto, null, List.of());
-        verifyNoInteractions(s3Service);
+            // then
+            verify(postService).updatePost(POST_ID, MEMBER_ID, dto, null, List.of());
+            verifyNoInteractions(s3Service);
+        }
     }
 
     // 보관 키는 확정마다 새로 만들어지므로 S3에 복사한 대상 키로 비교한다

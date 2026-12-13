@@ -64,8 +64,10 @@ class PostImageServiceTest {
     @Test
     @DisplayName("발급 키는 temp/{memberId}/로 시작한다")
     void issuesTempKey() {
+        // when
         postImageService.getPresignedUrl(MEMBER_ID, "photo.png", "image/png");
 
+        // then
         verify(s3Service).generatePresignedUrl(startsWith("temp/1/"), anyString());
     }
 
@@ -86,41 +88,39 @@ class PostImageServiceTest {
             })
     @DisplayName("이 회원에게 발급된 임시 키 형식이 아니면 S3 호출 없이 거부된다")
     void rejectsKeyNotIssuedForMember(String key) {
+        // when & then
         assertThatThrownBy(() -> postImageService.confirmUploads(MEMBER_ID, List.of(key)))
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.S3_KEY_FORBIDDEN);
-
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.S3_KEY_FORBIDDEN));
         verifyNoInteractions(s3Service);
     }
 
     @Test
     @DisplayName("거부할 키가 하나라도 있으면 어떤 키도 S3에 조회하지 않는다")
     void checksOwnershipOfAllKeysBeforeCallingS3() {
+        // when & then
         assertThatThrownBy(
                         () -> postImageService.confirmUploads(MEMBER_ID, List.of(MEMBER_1_TEMP_KEY, MEMBER_2_TEMP_KEY)))
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.S3_KEY_FORBIDDEN);
-
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.S3_KEY_FORBIDDEN));
         verifyNoInteractions(s3Service);
     }
 
     @Test
     @DisplayName("같은 키가 두 번 있으면 S3 호출 없이 POST_IMAGE_DUPLICATE로 거부된다")
     void rejectsDuplicateKeys() {
+        // when & then
         assertThatThrownBy(
                         () -> postImageService.confirmUploads(MEMBER_ID, List.of(MEMBER_1_TEMP_KEY, MEMBER_1_TEMP_KEY)))
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.POST_IMAGE_DUPLICATE);
-
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.POST_IMAGE_DUPLICATE));
         verifyNoInteractions(s3Service);
     }
 
     @Test
-    @DisplayName("병렬 처리: 다른 작업이 먼저 실패해도 진행 중이던 복사가 끝난 뒤 그 사본까지 지운다")
+    @DisplayName("병렬로 확정하다 다른 작업이 먼저 실패해도 진행 중이던 복사가 끝난 뒤 그 사본까지 지운다")
     void waitsForRunningCopyBeforeRollback() throws Exception {
+        // given
         ExecutorService executor = Executors.newFixedThreadPool(2);
         PostImageService parallelService = new PostImageService(s3Service, postImageMapper, executor);
         CountDownLatch failed = new CountDownLatch(1);
@@ -133,24 +133,24 @@ class PostImageServiceTest {
             throw new PostServiceException(PostServiceErrorCode.S3_FILE_NOT_FOUND);
         });
 
+        // when & then
         try {
             assertThatThrownBy(() ->
                             parallelService.confirmUploads(MEMBER_ID, List.of(MEMBER_1_TEMP_KEY, MEMBER_1_TEMP_KEY_2)))
-                    .isInstanceOf(PostServiceException.class)
-                    .extracting("code")
-                    .isEqualTo(PostServiceErrorCode.S3_FILE_NOT_FOUND);
+                    .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                            .isEqualTo(PostServiceErrorCode.S3_FILE_NOT_FOUND));
         } finally {
             executor.shutdown();
         }
-
         ArgumentCaptor<String> copiedKey = ArgumentCaptor.forClass(String.class);
         verify(s3Service).copyObject(eq(MEMBER_1_TEMP_KEY), copiedKey.capture());
         verify(s3Service).deleteFilesByKeys(List.of(copiedKey.getValue()));
     }
 
     @Test
-    @DisplayName("병렬 처리: 늦게 끝난 작업이 있어도 요청 순서대로 키를 돌려준다")
+    @DisplayName("병렬로 확정할 때 늦게 끝난 작업이 있어도 요청 순서대로 키를 돌려준다")
     void keepsRequestOrder() throws Exception {
+        // given
         ExecutorService executor = Executors.newFixedThreadPool(2);
         PostImageService parallelService = new PostImageService(s3Service, postImageMapper, executor);
         CountDownLatch secondDone = new CountDownLatch(1);
@@ -163,6 +163,7 @@ class PostImageServiceTest {
             return size(1024L);
         });
 
+        // when
         List<String> confirmed;
         try {
             confirmed = parallelService.confirmUploads(MEMBER_ID, List.of(MEMBER_1_TEMP_KEY, MEMBER_1_TEMP_KEY_2));
@@ -170,6 +171,7 @@ class PostImageServiceTest {
             executor.shutdown();
         }
 
+        // then
         assertThat(confirmed.get(0)).endsWith(".png");
         assertThat(confirmed.get(1)).endsWith(".jpg");
     }
@@ -177,14 +179,14 @@ class PostImageServiceTest {
     @Test
     @DisplayName("객체가 없으면 S3_FILE_NOT_FOUND가 그대로 전파되고 복사·삭제하지 않는다")
     void rejectsNotUploadedKey() {
+        // given
         given(s3Service.headObject(MEMBER_1_TEMP_KEY))
                 .willThrow(new PostServiceException(PostServiceErrorCode.S3_FILE_NOT_FOUND));
 
+        // when & then
         assertThatThrownBy(() -> postImageService.confirmUploads(MEMBER_ID, List.of(MEMBER_1_TEMP_KEY)))
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.S3_FILE_NOT_FOUND);
-
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.S3_FILE_NOT_FOUND));
         verify(s3Service, never()).copyObject(any(), any());
         verify(s3Service, never()).deleteFilesByKeys(any());
     }
@@ -192,13 +194,13 @@ class PostImageServiceTest {
     @Test
     @DisplayName("10MB 초과면 원본을 지우고 거부한다")
     void deletesAndRejectsOversizedObject() {
+        // given
         given(s3Service.headObject(MEMBER_1_TEMP_KEY)).willReturn(size(S3Service.MAX_FILE_SIZE + 1));
 
+        // when & then
         assertThatThrownBy(() -> postImageService.confirmUploads(MEMBER_ID, List.of(MEMBER_1_TEMP_KEY)))
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.S3_FILE_TOO_LARGE);
-
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.S3_FILE_TOO_LARGE));
         verify(s3Service).deleteFilesByKeys(List.of(MEMBER_1_TEMP_KEY));
         verify(s3Service, never()).copyObject(any(), any());
     }
@@ -206,11 +208,14 @@ class PostImageServiceTest {
     @Test
     @DisplayName("정상 키는 posts/{memberId}/로 복사하고 그 키를 순서대로 돌려준다. temp/ 원본은 지우지 않는다")
     void copiesToPostPrefix() {
+        // given
         given(s3Service.headObject(anyString())).willReturn(size(S3Service.MAX_FILE_SIZE));
 
+        // when
         List<String> confirmed =
                 postImageService.confirmUploads(MEMBER_ID, List.of(MEMBER_1_TEMP_KEY, MEMBER_1_TEMP_KEY_2));
 
+        // then
         assertThat(confirmed).hasSize(2);
         assertThat(confirmed.get(0)).matches("^posts/1/[0-9a-f-]{36}\\.png$");
         assertThat(confirmed.get(1)).matches("^posts/1/[0-9a-f-]{36}\\.jpg$");
@@ -222,8 +227,10 @@ class PostImageServiceTest {
     @Test
     @DisplayName("같은 임시 키를 다시 확정해도 다른 보관 키를 돌려준다")
     void createsNewPostKeyEveryTime() {
+        // given
         given(s3Service.headObject(MEMBER_1_TEMP_KEY)).willReturn(size(1024L));
 
+        // when & then
         assertThat(postImageService.confirmUploads(MEMBER_ID, List.of(MEMBER_1_TEMP_KEY)))
                 .doesNotContainAnyElementsOf(postImageService.confirmUploads(MEMBER_ID, List.of(MEMBER_1_TEMP_KEY)));
     }
@@ -231,58 +238,61 @@ class PostImageServiceTest {
     @Test
     @DisplayName("둘째 키에서 실패하면 첫째 키의 사본만 지우고 원래 오류를 던진다")
     void rollsBackCopiesOnPartialFailure() {
+        // given
         given(s3Service.headObject(MEMBER_1_TEMP_KEY)).willReturn(size(1024L));
         given(s3Service.headObject(MEMBER_1_TEMP_KEY_2))
                 .willThrow(new PostServiceException(PostServiceErrorCode.S3_FILE_NOT_FOUND));
 
+        // when & then
         assertThatThrownBy(() ->
                         postImageService.confirmUploads(MEMBER_ID, List.of(MEMBER_1_TEMP_KEY, MEMBER_1_TEMP_KEY_2)))
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.S3_FILE_NOT_FOUND);
-
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.S3_FILE_NOT_FOUND));
         ArgumentCaptor<String> copiedKey = ArgumentCaptor.forClass(String.class);
         verify(s3Service).copyObject(eq(MEMBER_1_TEMP_KEY), copiedKey.capture());
         verify(s3Service).deleteFilesByKeys(List.of(copiedKey.getValue()));
     }
 
     @Test
-    @DisplayName("수정: 이미 붙은 키는 S3 호출 없이 통과하고 새 임시 키만 복사한다")
+    @DisplayName("수정 요청에서 이미 붙은 키는 S3 호출 없이 통과하고 새 임시 키만 복사한다")
     void updatePassesAttachedKeys() {
+        // given
         given(s3Service.headObject(MEMBER_1_TEMP_KEY_2)).willReturn(size(1024L));
 
+        // when
         List<String> confirmed = postImageService.confirmUploads(
                 MEMBER_ID, List.of(MEMBER_1_KEY, MEMBER_1_TEMP_KEY_2), List.of(MEMBER_1_KEY));
 
+        // then
         assertThat(confirmed).hasSize(2).startsWith(MEMBER_1_KEY);
         verify(s3Service, times(1)).headObject(anyString());
         verify(s3Service, times(1)).copyObject(any(), any());
     }
 
     @Test
-    @DisplayName("수정: 이 게시글에 붙지 않은 본인의 posts/ 키도 거부된다")
+    @DisplayName("수정 요청에 이 게시글에 붙지 않은 본인의 posts/ 키가 있으면 거부된다")
     void updateRejectsPostKeyOfOtherPost() {
+        // when & then
         assertThatThrownBy(() ->
                         postImageService.confirmUploads(MEMBER_ID, List.of(MEMBER_1_KEY_2), List.of(MEMBER_1_KEY)))
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.S3_KEY_FORBIDDEN);
-
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.S3_KEY_FORBIDDEN));
         verifyNoInteractions(s3Service);
     }
 
     @Test
-    @DisplayName("수정: images가 null이면 이미지를 바꾸지 않는 요청이라 null을 돌려준다")
+    @DisplayName("수정 요청의 images가 null이면 이미지를 바꾸지 않는 요청이라 null을 돌려준다")
     void updateKeepsNullImages() {
+        // when & then
         assertThat(postImageService.confirmUploads(MEMBER_ID, null, List.of(MEMBER_1_KEY)))
                 .isNull();
-
         verifyNoInteractions(s3Service);
     }
 
     @Test
     @DisplayName("이미 붙어 있어 통과한 키와 중복은 복사한 키에서 뺀다")
     void findCopiedKeysExcludesCurrentKeys() {
+        // when & then
         assertThat(postImageService.findCopiedKeys(
                         List.of(MEMBER_1_KEY, MEMBER_1_KEY_2, MEMBER_1_KEY_2), Set.of(MEMBER_1_KEY)))
                 .containsExactly(MEMBER_1_KEY_2);
@@ -291,10 +301,12 @@ class PostImageServiceTest {
     @Test
     @DisplayName("사본 삭제가 실패해도 예외를 던지지 않아 저장 실패 원인을 가리지 않는다")
     void deleteCopiesSwallowsFailure() {
+        // given
         willThrow(new PostServiceException(PostServiceErrorCode.S3_DELETE_ERROR))
                 .given(s3Service)
                 .deleteFilesByKeys(List.of(MEMBER_1_KEY));
 
+        // when & then
         assertThatCode(() -> postImageService.deleteCopies(List.of(MEMBER_1_KEY)))
                 .doesNotThrowAnyException();
     }
@@ -303,9 +315,11 @@ class PostImageServiceTest {
     @EnumSource(ImageType.class)
     @DisplayName("발급된 키는 모든 허용 확장자에서 확정된다")
     void confirmsIssuedKeyForEveryImageType(ImageType type) {
+        // given
         String key = PostImageKey.create(MEMBER_ID, type);
         given(s3Service.headObject(key)).willReturn(size(1024L));
 
+        // when & then
         assertThat(postImageService.confirmUploads(MEMBER_ID, List.of(key)))
                 .singleElement()
                 .asString()

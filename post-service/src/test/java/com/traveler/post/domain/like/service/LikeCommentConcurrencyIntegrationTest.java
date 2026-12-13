@@ -2,6 +2,7 @@ package com.traveler.post.domain.like.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import com.traveler.post.domain.comment.dto.request.CommentRequest;
 import com.traveler.post.domain.comment.dto.response.CommentResponse;
@@ -21,9 +22,11 @@ import com.traveler.post.global.exception.PostServiceException;
 import com.traveler.post.global.exception.code.PostServiceErrorCode;
 import com.traveler.post.testsupport.IntegrationTestSupport;
 import com.traveler.post.testsupport.fixture.PostFixture;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -48,6 +51,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
 
     private static final int THREADS = 20;
+    // 통계 동기화 스케줄러 주기(5초)의 3배
+    private static final Duration STATS_PUBLISH_TIMEOUT = Duration.ofSeconds(15);
 
     @Autowired
     private LikeService likeService;
@@ -82,11 +87,14 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("서로 다른 회원 N명이 동시에 좋아요하면 likeCount와 like 행 수가 모두 N이다")
     void concurrentLikesFromDifferentMembers() throws Exception {
+        // given
         Long postId = savePost();
 
+        // when
         List<Throwable> errors =
                 runConcurrently(i -> () -> likeService.addLike(new LikeRequest.AddDTO(postId), 1000L + i));
 
+        // then
         assertThat(errors).isEmpty();
         assertThat(likeCount(postId)).isEqualTo(THREADS);
         assertThat(likeRows(postId)).isEqualTo(THREADS);
@@ -95,10 +103,13 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("같은 회원이 동시에 N번 좋아요해도 like 행은 하나이고 likeCount는 1이다")
     void concurrentLikesFromSameMember() throws Exception {
+        // given
         Long postId = savePost();
 
+        // when
         List<Throwable> errors = runConcurrently(i -> () -> likeService.addLike(new LikeRequest.AddDTO(postId), 42L));
 
+        // then
         assertThat(errors).isEmpty();
         assertThat(likeCount(postId)).isEqualTo(1);
         assertThat(likeRows(postId)).isEqualTo(1);
@@ -107,12 +118,15 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("동시에 N개 댓글을 달면 commentCount와 별점 합계가 실제 댓글과 일치한다")
     void concurrentComments() throws Exception {
+        // given
         Long postId = savePost();
 
+        // when
         // 별점 1~5를 번갈아 사용
         List<Throwable> errors = runConcurrently(i -> () ->
                 commentService.createComment(2000L + i, new CommentRequest.CreateDTO(postId, "댓글 " + i, i % 5 + 1)));
 
+        // then
         assertThat(errors).isEmpty();
         PostStatsSummary stats = postStatsSlots.summarize(postId);
         long expectedStarSum = IntStream.range(0, THREADS).map(i -> i % 5 + 1).sum();
@@ -127,6 +141,7 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("같은 댓글을 사용자 삭제와 탈퇴 정리가 동시에 지워도 통계는 한 번만 내려간다")
     void concurrentDeleteOfSameComment() throws Exception {
+        // given
         Long postId = savePost();
         long memberId = 3000L;
         commentService.createComment(3001L, new CommentRequest.CreateDTO(postId, "남는 댓글", 4));
@@ -134,6 +149,7 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
                 .createComment(memberId, new CommentRequest.CreateDTO(postId, "지울 댓글", 5))
                 .commentId();
 
+        // when
         // 첫 작업만 탈퇴 정리, 나머지는 사용자 삭제. 둘째부터는 이미 지워졌으므로 COMMENT_NOT_FOUND가 정상이다
         List<Throwable> errors = runConcurrently(i -> () -> {
             if (i == 0) {
@@ -143,10 +159,10 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
             }
         });
 
+        // then
         assertThat(errors).allSatisfy(error -> assertThat(error)
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.COMMENT_NOT_FOUND));
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.COMMENT_NOT_FOUND)));
         PostStatsSummary stats = postStatsSlots.summarize(postId);
         assertThat(stats.commentCount()).isEqualTo(1);
         assertThat(stats.starSum()).isEqualTo(4);
@@ -155,15 +171,18 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("같은 댓글을 동시에 수정해도 별점 합계는 마지막으로 저장된 별점과 같다")
     void concurrentUpdateOfSameComment() throws Exception {
+        // given
         Long postId = savePost();
         long memberId = 3100L;
         Long commentId = commentService
                 .createComment(memberId, new CommentRequest.CreateDTO(postId, "고칠 댓글", 3))
                 .commentId();
 
+        // when
         List<Throwable> errors = runConcurrently(i -> () ->
                 commentService.updateComment(commentId, memberId, new CommentRequest.UpdateDTO("수정 " + i, i % 5 + 1)));
 
+        // then
         assertThat(errors).isEmpty();
         Integer savedStar =
                 jdbcTemplate.queryForObject("SELECT star FROM comment WHERE id = ?", Integer.class, commentId);
@@ -173,12 +192,14 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("같은 댓글의 수정과 삭제가 겹쳐도 통계에 지운 댓글의 별점이 남지 않는다")
     void concurrentUpdateAndDeleteOfSameComment() throws Exception {
+        // given
         Long postId = savePost();
         long memberId = 3200L;
         Long commentId = commentService
                 .createComment(memberId, new CommentRequest.CreateDTO(postId, "지울 댓글", 3))
                 .commentId();
 
+        // when
         // 삭제 뒤에 도착한 수정·삭제는 COMMENT_NOT_FOUND가 정상이다
         List<Throwable> errors = runConcurrently(i -> () -> {
             if (i == THREADS / 2) {
@@ -188,10 +209,10 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
             }
         });
 
+        // then
         assertThat(errors).allSatisfy(error -> assertThat(error)
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.COMMENT_NOT_FOUND));
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.COMMENT_NOT_FOUND)));
         PostStatsSummary stats = postStatsSlots.summarize(postId);
         assertThat(stats.commentCount()).isZero();
         assertThat(stats.starSum()).isZero();
@@ -200,6 +221,7 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("삭제된 게시글의 댓글을 관리자가 지우고 게시글을 복구해도 지운 댓글이 통계에 남지 않는다")
     void adminDeleteOnDeletedPostThenRestore() {
+        // given
         Long postId = savePost();
         commentService.createComment(4001L, new CommentRequest.CreateDTO(postId, "남는 댓글", 2));
         Long commentId = commentService
@@ -207,9 +229,11 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
                 .commentId();
         jdbcTemplate.update("UPDATE post SET is_deleted = true, deleted_at = NOW() WHERE id = ?", postId);
 
+        // when
         adminCommentService.deleteComment(commentId);
         adminPostService.restorePost(postId);
 
+        // then
         PostStatsSummary stats = postStatsSlots.summarize(postId);
         assertThat(stats.commentCount()).isEqualTo(1);
         assertThat(stats.starSum()).isEqualTo(2);
@@ -218,12 +242,14 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("좋아요 추가·취소를 서로 다른 회원이 동시에 하면 likeCount와 like 행 수가 같다")
     void concurrentAddAndRemove() throws Exception {
+        // given
         Long postId = savePost();
         // 짝수 번 회원은 미리 좋아요해 두고 동시에 취소, 홀수 번 회원은 동시에 추가
         for (int i = 0; i < THREADS; i += 2) {
             likeService.addLike(new LikeRequest.AddDTO(postId), 3000L + i);
         }
 
+        // when
         List<Throwable> errors = runConcurrently(i -> () -> {
             if (i % 2 == 0) {
                 likeService.removeLike(postId, 3000L + i);
@@ -232,6 +258,7 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
             }
         });
 
+        // then
         assertThat(errors).isEmpty();
         assertThat(likeCount(postId)).isEqualTo(THREADS / 2);
         assertThat(likeRows(postId)).isEqualTo(THREADS / 2);
@@ -240,8 +267,10 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("좋아요 추가·취소 응답에 처리 직후의 좋아요 수(슬롯 합계)가 실린다")
     void likeResponsesCarryLikeCount() {
+        // given
         Long postId = savePost();
 
+        // when & then
         assertThat(likeService.addLike(new LikeRequest.AddDTO(postId), 1L).likeCount())
                 .isEqualTo(1);
         assertThat(likeService.addLike(new LikeRequest.AddDTO(postId), 2L).likeCount())
@@ -278,13 +307,16 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("통계 동기화는 조회수를 더하고, 슬롯 합계와 발행 시각(syncedAt)을 STAT_UPDATED로 발행한다")
     void syncStatsPublishesSummary() {
+        // given
         Long postId = savePost();
         likeService.addLike(new LikeRequest.AddDTO(postId), 1L);
         commentService.createComment(10L, new CommentRequest.CreateDTO(postId, "댓글", 4));
         long before = System.currentTimeMillis();
 
+        // when
         postService.syncStats(new PostStatsSyncBatch(Map.of(postId, 3L), Set.of(postId)));
 
+        // then
         String payload = lastStatPayload(postId);
         assertThat(payload).contains("\"likeCount\":1", "\"commentCount\":1", "\"starAvg\":4.0", "\"viewCount\":3");
         long syncedAt = Long.parseLong(payload.replaceAll(".*\"syncedAt\":(\\d+).*", "$1"));
@@ -294,66 +326,54 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
 
     @Test
     @DisplayName("좋아요 이벤트 하나로 커밋 뒤 통계 변경이 표시되고, 동기화 스케줄러가 통계를 발행한다")
-    void likeEventMarksStatsUpdatedAndSchedulerPublishes() throws Exception {
+    void likeEventMarksStatsUpdatedAndSchedulerPublishes() {
+        // given
         Long postId = savePost();
 
+        // when
         likeService.addLike(new LikeRequest.AddDTO(postId), 1L);
 
+        // then
         // 스케줄러는 5초마다 돈다. 표시(StatsUpdate 이벤트, AFTER_COMMIT) → 발행까지 기다린다
-        long deadline = System.currentTimeMillis() + 15_000;
-        String payload = null;
-        while (System.currentTimeMillis() < deadline && payload == null) {
-            payload = jdbcTemplate.query(
-                    "SELECT payload FROM outbox_post WHERE aggregate_id = ? AND payload LIKE '%syncedAt%' "
-                            + "ORDER BY id DESC LIMIT 1",
-                    rs -> rs.next() ? rs.getString(1) : null, postId);
-            if (payload == null) {
-                Thread.sleep(500);
-            }
-        }
-        assertThat(payload).isNotNull().contains("\"likeCount\":1");
+        String payload = await().atMost(STATS_PUBLISH_TIMEOUT).until(() -> findStatsPayload(postId), Objects::nonNull);
+        assertThat(payload).contains("\"likeCount\":1");
     }
 
     @Test
     @DisplayName("관리자 복구 이벤트 하나로 검색 재색인(CREATED)이 쌓이고, 커밋 뒤 표시로 스케줄러가 통계를 발행한다")
-    void restoreEventReindexesAndPublishesStats() throws Exception {
+    void restoreEventReindexesAndPublishesStats() {
+        // given
         Long postId = savePost();
         likeService.addLike(new LikeRequest.AddDTO(postId), 1L);
         jdbcTemplate.update("UPDATE post SET is_deleted = true, deleted_at = NOW() WHERE id = ?", postId);
         long lastOutboxId = jdbcTemplate.queryForObject("SELECT COALESCE(MAX(id), 0) FROM outbox_post", Long.class);
 
+        // when
         adminPostService.restorePost(postId);
 
+        // then
         assertThat(jdbcTemplate.queryForObject(
                         "SELECT COUNT(*) FROM outbox_post WHERE id > ? AND aggregate_id = ? AND event_type = 'CREATED'",
                         Long.class,
                         lastOutboxId,
                         postId))
                 .isEqualTo(1);
-        long deadline = System.currentTimeMillis() + 15_000;
-        String payload = null;
-        while (System.currentTimeMillis() < deadline && payload == null) {
-            payload = jdbcTemplate.query(
-                    "SELECT payload FROM outbox_post WHERE id > ? AND aggregate_id = ? AND payload LIKE '%syncedAt%' "
-                            + "ORDER BY id DESC LIMIT 1",
-                    rs -> rs.next() ? rs.getString(1) : null, lastOutboxId, postId);
-            if (payload == null) {
-                Thread.sleep(500);
-            }
-        }
-        assertThat(payload).isNotNull().contains("\"likeCount\":1");
+        String payload = await().atMost(STATS_PUBLISH_TIMEOUT)
+                .until(() -> findStatsPayloadAfter(lastOutboxId, postId), Objects::nonNull);
+        assertThat(payload).contains("\"likeCount\":1");
     }
 
     @Test
     @DisplayName("삭제된 게시글에 좋아요하면 POST_NOT_FOUND이고 좋아요·통계가 바뀌지 않는다")
     void likeOnDeletedPost() {
+        // given
         Long postId = savePost();
         jdbcTemplate.update("UPDATE post SET is_deleted = true, deleted_at = NOW() WHERE id = ?", postId);
 
+        // when & then
         assertThatThrownBy(() -> likeService.addLike(new LikeRequest.AddDTO(postId), 42L))
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.POST_NOT_FOUND);
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.POST_NOT_FOUND));
         assertThat(likeRows(postId)).isZero();
         assertThat(likeCount(postId)).isZero();
     }
@@ -361,6 +381,7 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("통계 슬롯 락을 3초 넘게 기다리면 락 획득 실패로 끝나고 좋아요 INSERT도 되돌린다")
     void lockWaitTimeout() throws Exception {
+        // given
         Long postId = savePost();
         CountDownLatch locked = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
@@ -378,11 +399,11 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
             }));
             assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
 
+            // when & then
             long start = System.nanoTime();
             assertThatThrownBy(() -> likeService.addLike(new LikeRequest.AddDTO(postId), 42L))
                     .isInstanceOf(PessimisticLockingFailureException.class);
             long waitedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
-
             release.countDown();
             holding.get(10, TimeUnit.SECONDS);
             assertThat(waitedMillis).isBetween(2_500L, 10_000L);
@@ -411,6 +432,20 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
         return jdbcTemplate.queryForObject(
                 "SELECT payload FROM outbox_post WHERE aggregate_id = ? AND payload LIKE '%syncedAt%' ORDER BY id DESC LIMIT 1",
                 String.class, postId);
+    }
+
+    private String findStatsPayload(Long postId) {
+        return jdbcTemplate.query(
+                "SELECT payload FROM outbox_post WHERE aggregate_id = ? AND payload LIKE '%syncedAt%' "
+                        + "ORDER BY id DESC LIMIT 1",
+                rs -> rs.next() ? rs.getString(1) : null, postId);
+    }
+
+    private String findStatsPayloadAfter(long lastOutboxId, Long postId) {
+        return jdbcTemplate.query(
+                "SELECT payload FROM outbox_post WHERE id > ? AND aggregate_id = ? AND payload LIKE '%syncedAt%' "
+                        + "ORDER BY id DESC LIMIT 1",
+                rs -> rs.next() ? rs.getString(1) : null, lastOutboxId, postId);
     }
 
     private long likeRows(Long postId) {

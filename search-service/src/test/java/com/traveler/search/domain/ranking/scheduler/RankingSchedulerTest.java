@@ -38,6 +38,7 @@ class RankingSchedulerTest {
     @Test
     @DisplayName("집계가 연속으로 실패하면 첫 실패만 WARN으로 남기고, 복구되면 INFO를 한 번 남긴다")
     void logsOnlyOnStateChange(CapturedOutput output) {
+        // given
         given(redisTemplate.opsForValue()).willReturn(valueOperations);
         given(rankingService.fetchLiveRanking())
                 .willThrow(new IllegalStateException("es down"))
@@ -45,12 +46,14 @@ class RankingSchedulerTest {
                 .willThrow(new IllegalStateException("es down"))
                 .willReturn(new RankingResponse.LiveDTO(List.of(), List.of(), List.of()));
 
+        // when
         scheduler.refreshAndPublishRankings();
         scheduler.refreshAndPublishRankings();
         scheduler.refreshAndPublishRankings();
         scheduler.refreshAndPublishRankings();
         scheduler.refreshAndPublishRankings();
 
+        // then
         assertThat(countLines(output, "WARN", FAILURE_MESSAGE)).isEqualTo(1);
         assertThat(countLines(output, "INFO", RECOVERY_MESSAGE)).isEqualTo(1);
         // 스택은 첫 실패 1회만 남는다
@@ -61,13 +64,16 @@ class RankingSchedulerTest {
     @Test
     @DisplayName("정상 실행이 이어지면 실패·복구 로그를 남기지 않는다")
     void noLogWhenHealthy(CapturedOutput output) {
+        // given
         given(redisTemplate.opsForValue()).willReturn(valueOperations);
         given(rankingService.fetchLiveRanking())
                 .willReturn(new RankingResponse.LiveDTO(List.of(), List.of(), List.of()));
 
+        // when
         scheduler.refreshAndPublishRankings();
         scheduler.refreshAndPublishRankings();
 
+        // then
         assertThat(output.getAll()).doesNotContain(FAILURE_MESSAGE).doesNotContain(RECOVERY_MESSAGE);
     }
 

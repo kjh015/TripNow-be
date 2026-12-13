@@ -21,6 +21,7 @@ class RateLimitLocalProfileIntegrationTest extends RateLimitTestSupport {
     @Test
     @DisplayName("한도(분당 10회)를 넘겨 보내도 모두 통과하고, Redis를 거치지 않아 제한 헤더가 없다")
     void passesWithoutRateLimiter() {
+        // when & then
         for (int i = 0; i < 15; i++) {
             EntityExchangeResult<byte[]> result = login("10.9.0.1");
             assertThat(result.getStatus()).isEqualTo(HttpStatus.OK);
@@ -32,6 +33,7 @@ class RateLimitLocalProfileIntegrationTest extends RateLimitTestSupport {
     @Test
     @DisplayName("끄는 데 빈 키 설정을 쓰지 않는다 (local도 deny-empty-key 기본값 true)")
     void keepsDenyEmptyKeyDefault() {
+        // when & then
         assertThat(rateLimiterFilterFactory.isDenyEmptyKey()).isTrue();
     }
 }

@@ -19,6 +19,7 @@ class RuleDefinitionJsonTest {
     @Test
     @DisplayName("저장된 필터 규칙 JSON을 토큰 타입별로 읽고 같은 형식으로 다시 쓴다")
     void filterTokensKeepJsonFormat() throws Exception {
+        // given
         String json =
                 """
                 [
@@ -29,8 +30,10 @@ class RuleDefinitionJsonTest {
                 ]
                 """;
 
+        // when
         List<FilterToken> tokens = objectMapper.readValue(json, new TypeReference<>() {});
 
+        // then
         assertThat(tokens)
                 .hasExactlyElementsOfTypes(
                         FilterToken.LeftParen.class,
@@ -46,6 +49,7 @@ class RuleDefinitionJsonTest {
     @Test
     @DisplayName("저장된 중복 제거 규칙 JSON을 읽고 같은 형식으로 다시 쓴다")
     void dedupSpecKeepsJsonFormat() throws Exception {
+        // given
         String json =
                 """
                 [{
@@ -54,8 +58,10 @@ class RuleDefinitionJsonTest {
                 }]
                 """;
 
+        // when
         List<DedupSpec> specs = objectMapper.readValue(json, new TypeReference<>() {});
 
+        // then
         assertThat(specs.getFirst().expirationTime().toTotalSeconds()).isEqualTo(3600);
         assertSameJson(objectMapper.writeValueAsString(specs), json);
     }

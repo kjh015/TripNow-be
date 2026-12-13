@@ -103,6 +103,7 @@ class FeignTracingPropagationTest {
     @Test
     @DisplayName("요청 처리 중 Feign 호출에는 같은 traceId의 traceparent 헤더가 실린다")
     void propagatesTraceparentToDownstream() {
+        // given
         WIRE_MOCK.stubFor(
                 get(urlPathEqualTo("/v1/members/1"))
                         .willReturn(
@@ -114,6 +115,7 @@ class FeignTracingPropagationTest {
                 .getMetrics();
         int callsBefore = memberCircuit.getNumberOfBufferedCalls();
 
+        // when
         // 서블릿 요청 observation(ServerHttpObservationFilter)이 열려 있는 상황
         Observation.createNotStarted("http.server.requests", observationRegistry)
                 .observe(() -> {
@@ -121,6 +123,7 @@ class FeignTracingPropagationTest {
                     memberClientAdapter.getMemberNickname(1L);
                 });
 
+        // then
         assertThat(traceId.get()).isNotBlank();
         WIRE_MOCK.verify(getRequestedFor(urlPathEqualTo("/v1/members/1"))
                 .withHeader("traceparent", matching("00-" + traceId.get() + "-[0-9a-f]{16}-0[01]")));

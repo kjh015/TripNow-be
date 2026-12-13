@@ -3,7 +3,7 @@ package com.traveler.search;
 import com.traveler.search.testsupport.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
 
-class SearchServiceApplicationTests extends IntegrationTestSupport {
+class SearchServiceApplicationIntegrationTest extends IntegrationTestSupport {
 
     @Test
     void contextLoads() {}
