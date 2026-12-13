@@ -156,7 +156,7 @@ class PostServiceTest {
                     .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
                             .isEqualTo(PostServiceErrorCode.S3_KEY_FORBIDDEN));
             assertThat(inTransaction.getImages()).isEmpty();
-            verify(eventPublisher, never()).publishEvent(any());
+            verify(eventPublisher, never()).publishEvent(any(Object.class));
         }
     }
 
@@ -200,6 +200,6 @@ class PostServiceTest {
         postService.deleteBatch(List.of(POST_ID));
 
         // then
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 }

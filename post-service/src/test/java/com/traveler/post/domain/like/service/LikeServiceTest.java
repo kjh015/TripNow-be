@@ -89,7 +89,7 @@ class LikeServiceTest {
         // then
         assertThat(result).isEqualTo(response);
         verify(postStatsSlots, never()).getRandom(anyLong());
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test
@@ -142,7 +142,7 @@ class LikeServiceTest {
         // then
         assertThat(result).isEqualTo(response);
         verify(postStatsSlots, never()).getRandom(anyLong());
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test
@@ -160,7 +160,7 @@ class LikeServiceTest {
 
         // then
         verify(postStatsSlots, never()).getRandom(anyLong());
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test
