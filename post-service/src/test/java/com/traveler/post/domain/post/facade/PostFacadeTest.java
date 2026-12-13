@@ -3,6 +3,8 @@ package com.traveler.post.domain.post.facade;
 import static com.traveler.post.testsupport.fixture.PostFixture.MEMBER_1_KEY;
 import static com.traveler.post.testsupport.fixture.PostFixture.MEMBER_1_TEMP_KEY;
 import static com.traveler.post.testsupport.fixture.PostFixture.MEMBER_1_TEMP_KEY_2;
+import static com.traveler.post.testsupport.fixture.PostFixture.createDto;
+import static com.traveler.post.testsupport.fixture.PostFixture.updateDto;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -16,8 +18,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.traveler.common.core.code.ErrorCode;
 import com.traveler.post.domain.post.dto.request.PostRequest;
-import com.traveler.post.domain.post.enums.Category;
-import com.traveler.post.domain.post.enums.Region;
 import com.traveler.post.domain.post.mapper.PostImageMapper;
 import com.traveler.post.domain.post.service.PostImageService;
 import com.traveler.post.domain.post.service.PostService;
@@ -150,13 +150,5 @@ class PostFacadeTest {
         ArgumentCaptor<String> destination = ArgumentCaptor.forClass(String.class);
         verify(s3Service, times(count)).copyObject(anyString(), destination.capture());
         return destination.getAllValues();
-    }
-
-    private static PostRequest.CreateDTO createDto(List<String> images) {
-        return new PostRequest.CreateDTO("title", "content", "place", "address", Category.FOOD, Region.SEOUL, images);
-    }
-
-    private static PostRequest.UpdateDTO updateDto(List<String> images) {
-        return new PostRequest.UpdateDTO("title", "content", "place", "address", Category.FOOD, Region.SEOUL, images);
     }
 }

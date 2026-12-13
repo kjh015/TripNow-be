@@ -2,6 +2,8 @@ package com.traveler.post.domain.post.service;
 
 import static com.traveler.post.testsupport.fixture.PostFixture.MEMBER_1_KEY;
 import static com.traveler.post.testsupport.fixture.PostFixture.MEMBER_1_KEY_2;
+import static com.traveler.post.testsupport.fixture.PostFixture.createDto;
+import static com.traveler.post.testsupport.fixture.PostFixture.updateDto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -11,13 +13,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.traveler.post.domain.post.dto.event.PostEvent;
-import com.traveler.post.domain.post.dto.request.PostRequest;
 import com.traveler.post.domain.post.entity.Post;
 import com.traveler.post.domain.post.entity.PostImage;
 import com.traveler.post.domain.post.entity.PostStats;
 import com.traveler.post.domain.post.entity.TravelPlace;
-import com.traveler.post.domain.post.enums.Category;
-import com.traveler.post.domain.post.enums.Region;
 import com.traveler.post.domain.post.mapper.PostMapper;
 import com.traveler.post.domain.post.mapper.TravelPlaceMapper;
 import com.traveler.post.domain.post.repository.PostRepository;
@@ -97,7 +96,11 @@ class PostServiceTest {
 
             // when
             postService.updatePost(
-                    POST_ID, MEMBER_ID, updateDto(), List.of(MEMBER_1_KEY, MEMBER_1_KEY_2), List.of(MEMBER_1_KEY_2));
+                    POST_ID,
+                    MEMBER_ID,
+                    updateDto(List.of()),
+                    List.of(MEMBER_1_KEY, MEMBER_1_KEY_2),
+                    List.of(MEMBER_1_KEY_2));
 
             // then
             assertThat(post.getImages())
@@ -118,7 +121,7 @@ class PostServiceTest {
                     .willReturn(event);
 
             // when
-            postService.updatePost(POST_ID, MEMBER_ID, updateDto(), List.of(MEMBER_1_KEY), List.of());
+            postService.updatePost(POST_ID, MEMBER_ID, updateDto(List.of()), List.of(MEMBER_1_KEY), List.of());
 
             // then
             verify(eventPublisher).publishEvent(event);
@@ -133,7 +136,7 @@ class PostServiceTest {
             given(postRepository.findByIdWithDetailsForUpdate(POST_ID)).willReturn(Optional.of(post));
 
             // when
-            postService.updatePost(POST_ID, MEMBER_ID, updateDto(), null, List.of());
+            postService.updatePost(POST_ID, MEMBER_ID, updateDto(List.of()), null, List.of());
 
             // then
             assertThat(post.getImages()).extracting(PostImage::getImageKey).containsExactly(MEMBER_1_KEY);
@@ -147,8 +150,8 @@ class PostServiceTest {
             given(postRepository.findByIdWithDetailsForUpdate(POST_ID)).willReturn(Optional.of(inTransaction));
 
             // when & then
-            assertThatThrownBy(() ->
-                            postService.updatePost(POST_ID, MEMBER_ID, updateDto(), List.of(MEMBER_1_KEY), List.of()))
+            assertThatThrownBy(() -> postService.updatePost(
+                            POST_ID, MEMBER_ID, updateDto(List.of()), List.of(MEMBER_1_KEY), List.of()))
                     .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
                             .isEqualTo(PostServiceErrorCode.S3_KEY_FORBIDDEN));
             assertThat(inTransaction.getImages()).isEmpty();
@@ -205,14 +208,5 @@ class PostServiceTest {
                 .memberId(memberId)
                 .travelPlace(TravelPlace.builder().build())
                 .build();
-    }
-
-    private static PostRequest.CreateDTO createDto(List<String> images) {
-        return new PostRequest.CreateDTO("title", "content", "place", "address", Category.FOOD, Region.SEOUL, images);
-    }
-
-    private static PostRequest.UpdateDTO updateDto() {
-        return new PostRequest.UpdateDTO(
-                "title", "content", "place", "address", Category.FOOD, Region.SEOUL, List.of());
     }
 }

@@ -22,7 +22,6 @@ import com.traveler.member.domain.member.dto.message.MemberMessage;
 import com.traveler.member.domain.member.dto.request.MemberRequest;
 import com.traveler.member.domain.member.dto.response.MemberResponse;
 import com.traveler.member.domain.member.entity.Member;
-import com.traveler.member.domain.member.enums.Gender;
 import com.traveler.member.domain.member.enums.RoleType;
 import com.traveler.member.domain.member.enums.WithdrawalReason;
 import com.traveler.member.domain.member.mapper.MemberMapper;
@@ -33,7 +32,6 @@ import com.traveler.member.global.util.TokenHashUtil;
 import com.traveler.member.testsupport.fixture.MemberFixture;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
-import java.time.LocalDate;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -48,8 +46,8 @@ class MemberCommandServiceTest {
     private static final Long MEMBER_ID = 7L;
     private static final String ACCESS_TOKEN = "access-token";
     private static final long REMAINING_MILLIS = 60_000L;
-    private static final MemberRequest.SignUpDTO SIGN_UP = new MemberRequest.SignUpDTO(
-            "newbie", "password1!", "newbie@example.com", "새내기", Gender.MALE, LocalDate.of(1995, 5, 5));
+    private static final MemberRequest.SignUpDTO SIGN_UP =
+            MemberFixture.signUpDto("newbie", "newbie@example.com", "새내기");
 
     private final MemberRepository memberRepository = mock(MemberRepository.class);
     private final MemberMapper memberMapper = mock(MemberMapper.class);
@@ -163,7 +161,7 @@ class MemberCommandServiceTest {
     void signUpSavesEncodedPasswordWithUserRole() {
         // given
         Member newMember = Member.builder().loginId("newbie").build();
-        given(passwordEncoder.encode("password1!")).willReturn("encoded");
+        given(passwordEncoder.encode(SIGN_UP.password())).willReturn("encoded");
         given(memberMapper.toCreateEntity(SIGN_UP, "encoded")).willReturn(newMember);
 
         // when

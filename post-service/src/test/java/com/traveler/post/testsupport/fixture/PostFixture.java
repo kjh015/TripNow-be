@@ -1,6 +1,10 @@
 package com.traveler.post.testsupport.fixture;
 
+import com.traveler.post.domain.post.dto.request.PostRequest;
 import com.traveler.post.domain.post.entity.Post;
+import com.traveler.post.domain.post.enums.Category;
+import com.traveler.post.domain.post.enums.Region;
+import java.util.List;
 
 /** post-service 테스트가 함께 쓰는 게시글·이미지 키 데이터. */
 public final class PostFixture {
@@ -38,5 +42,15 @@ public final class PostFixture {
                 .title("제목")
                 .content("본문")
                 .build();
+    }
+
+    /** 이미지 키만 정한 게시글 작성 요청 */
+    public static PostRequest.CreateDTO createDto(List<String> images) {
+        return new PostRequest.CreateDTO("title", "content", "place", "address", Category.FOOD, Region.SEOUL, images);
+    }
+
+    /** 이미지 키만 정한 게시글 수정 요청. images가 null이면 이미지를 바꾸지 않는 요청이다 */
+    public static PostRequest.UpdateDTO updateDto(List<String> images) {
+        return new PostRequest.UpdateDTO("title", "content", "place", "address", Category.FOOD, Region.SEOUL, images);
     }
 }
