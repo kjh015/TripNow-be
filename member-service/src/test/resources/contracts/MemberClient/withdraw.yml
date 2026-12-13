@@ -1,0 +1,18 @@
+description: 로그인한 회원이 탈퇴하면 회원 ID와 탈퇴 시각을 돌려준다
+request:
+  method: DELETE
+  url: /v1/members/me
+  headers:
+    X-User-Id: "1"
+    X-Access-Token: access-token-1
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    success: true
+    code: COMMON200_1
+    message: 요청이 정상적으로 처리되었습니다.
+    result:
+      memberId: 1
+      deletedAt: "2026-10-03T09:00:00.123456Z"

@@ -1,0 +1,25 @@
+description: 로그인한 회원이 자기 상세 프로필을 조회한다
+request:
+  method: GET
+  url: /v1/members/me
+  headers:
+    X-User-Id: "1"
+    X-Access-Token: access-token-1
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    success: true
+    code: COMMON200_1
+    message: 요청이 정상적으로 처리되었습니다.
+    result:
+      memberId: 1
+      loginId: traveler123
+      email: traveler@example.com
+      nickname: 트래블러
+      gender: MALE
+      birthDate: "1995-05-05"
+      age: 31
+      roles:
+        - ROLE_USER

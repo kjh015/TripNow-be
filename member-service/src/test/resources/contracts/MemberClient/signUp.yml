@@ -1,0 +1,24 @@
+description: 회원가입하면 생성된 회원 ID와 가입 시각을 돌려준다
+request:
+  method: POST
+  url: /v1/members
+  headers:
+    Content-Type: application/json
+  body:
+    loginId: traveler123
+    password: password123!
+    email: traveler@example.com
+    nickname: 트래블러
+    gender: MALE
+    birthDate: "1995-05-05"
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    success: true
+    code: COMMON200_1
+    message: 요청이 정상적으로 처리되었습니다.
+    result:
+      memberId: 1
+      createdAt: "2026-10-01T09:00:00.123456Z"

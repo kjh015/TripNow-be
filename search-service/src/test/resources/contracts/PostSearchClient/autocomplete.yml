@@ -1,0 +1,18 @@
+description: 검색어로 자동완성을 요청하면 제목 목록을 돌려준다
+request:
+  method: GET
+  url: /v1/search/posts/autocomplete
+  queryParameters:
+    keyword: 불꽃
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    success: true
+    code: COMMON200_1
+    message: 요청이 정상적으로 처리되었습니다.
+    result:
+      titles:
+        - 부산 불꽃축제 후기
+        - 불꽃놀이 명당

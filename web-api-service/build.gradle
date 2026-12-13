@@ -50,8 +50,15 @@ dependencies {
     testImplementation 'org.testcontainers:junit-jupiter'
 
     // 하위 서비스 HTTP 응답 스텁 (Feign 에러 변환·타임아웃 테스트)
-    testImplementation 'org.wiremock:wiremock-standalone:3.10.0'
+    // Spring Cloud Contract 4.2.1(Stub Runner)이 WireMock 2.35.1에 묶여 있어 같은 버전(BOM 관리)을 쓴다. 3.x와 패키지가 같아 함께 두면 충돌한다
+    testImplementation 'com.github.tomakehurst:wiremock-jre8-standalone'
     testAnnotationProcessor 'org.projectlombok:lombok'
+
+    // Feign 계약 소비자 테스트: 제공자가 계약으로 만든 스텁 jar를 클래스패스에 올려 Stub Runner(CLASSPATH 모드)로 띄운다
+    testImplementation 'org.springframework.cloud:spring-cloud-starter-contract-stub-runner'
+    testRuntimeOnly project(path: ':member-service', configuration: 'contractStubs')
+    testRuntimeOnly project(path: ':post-service', configuration: 'contractStubs')
+    testRuntimeOnly project(path: ':search-service', configuration: 'contractStubs')
 
     //Eureka
     implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
