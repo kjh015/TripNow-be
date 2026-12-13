@@ -47,7 +47,7 @@ class JwtTokenProviderTest {
     }
 
     @Test
-    @DisplayName("Set에 없는 kid는 검증에 실패한다")
+    @DisplayName("Set에 없는 kid는 SIGNATURE_INVALID_JWT로 검증에 실패한다")
     void rejectsUnknownKid() {
         // given
         JwtTokenProvider provider = new JwtTokenProvider(JWK_SET);

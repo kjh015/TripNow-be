@@ -2,6 +2,7 @@ package com.traveler.post.testsupport.fixture;
 
 import com.traveler.post.domain.post.dto.request.PostRequest;
 import com.traveler.post.domain.post.entity.Post;
+import com.traveler.post.domain.post.entity.TravelPlace;
 import com.traveler.post.domain.post.enums.Category;
 import com.traveler.post.domain.post.enums.Region;
 import java.util.List;
@@ -34,13 +35,14 @@ public final class PostFixture {
         return Post.builder().memberId(memberId).title("제목").content("본문").build();
     }
 
-    /** id까지 정한 게시글. Repository를 mock으로 두는 단위 테스트에서 저장된 게시글처럼 쓴다. */
+    /** id까지 정한 게시글. Repository를 mock으로 두는 단위 테스트에서 저장된 게시글처럼 쓴다. 수정이 장소를 함께 바꾸므로 빈 장소를 붙인다. */
     public static Post post(Long id, Long memberId) {
         return Post.builder()
                 .id(id)
                 .memberId(memberId)
                 .title("제목")
                 .content("본문")
+                .travelPlace(TravelPlace.builder().build())
                 .build();
     }
 

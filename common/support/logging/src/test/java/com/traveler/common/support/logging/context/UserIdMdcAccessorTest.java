@@ -28,13 +28,16 @@ class UserIdMdcAccessorTest {
     @Test
     @DisplayName("작업을 넘긴 스레드의 userId가 작업 스레드에 보이고, 작업이 끝나면 작업 스레드에서 지워진다")
     void propagatesUserIdAndRestoresAfterTask() throws Exception {
+        // given
         MDC.put(MdcKeys.USER_ID, "7");
         AtomicReference<String> seenInTask = new AtomicReference<>();
 
+        // when
         worker.submit(decorator.decorate(() -> seenInTask.set(MDC.get(MdcKeys.USER_ID))))
                 .get();
         String leftAfterTask = worker.submit(() -> MDC.get(MdcKeys.USER_ID)).get();
 
+        // then
         assertThat(seenInTask).hasValue("7");
         assertThat(leftAfterTask).isNull();
     }
@@ -42,11 +45,14 @@ class UserIdMdcAccessorTest {
     @Test
     @DisplayName("작업을 넘긴 스레드에 userId가 없으면 작업 스레드에도 없다")
     void doesNotSetUserIdWhenCallerHasNone() throws Exception {
+        // given
         AtomicReference<String> seenInTask = new AtomicReference<>("not-run");
 
+        // when
         worker.submit(decorator.decorate(() -> seenInTask.set(MDC.get(MdcKeys.USER_ID))))
                 .get();
 
+        // then
         assertThat(seenInTask.get()).isNull();
     }
 }

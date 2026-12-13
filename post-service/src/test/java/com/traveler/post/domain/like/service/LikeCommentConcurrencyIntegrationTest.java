@@ -139,7 +139,7 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("같은 댓글을 사용자 삭제와 탈퇴 정리가 동시에 지워도 통계는 한 번만 내려간다")
+    @DisplayName("같은 댓글을 사용자 삭제와 탈퇴 정리가 동시에 지워도 통계는 한 번만 내려가고, 늦은 사용자 삭제는 COMMENT_NOT_FOUND로 실패한다")
     void concurrentDeleteOfSameComment() throws Exception {
         // given
         Long postId = savePost();
@@ -190,7 +190,7 @@ class LikeCommentConcurrencyIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("같은 댓글의 수정과 삭제가 겹쳐도 통계에 지운 댓글의 별점이 남지 않는다")
+    @DisplayName("같은 댓글의 수정과 삭제가 겹쳐도 통계에 지운 댓글의 별점이 남지 않고, 삭제 뒤에 도착한 요청은 COMMENT_NOT_FOUND로 실패한다")
     void concurrentUpdateAndDeleteOfSameComment() throws Exception {
         // given
         Long postId = savePost();

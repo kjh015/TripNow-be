@@ -185,7 +185,7 @@ class MemberSearchRepositoryIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("허용하지 않은 정렬 필드는 예외가 난다")
+    @DisplayName("허용하지 않은 정렬 필드는 MEMBER_INVALID_SORT로 실패한다")
     void searchRejectsUnknownSortField() {
         // given
         Pageable pageable = PageRequest.of(0, 10, Sort.by("password"));

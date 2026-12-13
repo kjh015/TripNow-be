@@ -134,7 +134,7 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("탈퇴한 회원의 리프레시 토큰으로 재발급하면 저장된 리프레시 토큰을 지우고 거부한다")
+    @DisplayName("탈퇴한 회원의 리프레시 토큰으로 재발급하면 저장된 리프레시 토큰을 지우고 TOKEN_REISSUE_FAILED로 실패한다")
     void reissueDeletesRefreshTokenAndThrowsWhenWithdrawnMember() {
         // given
         givenValidRefreshToken(EXISTING_MEMBER_ID);
@@ -168,7 +168,7 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("저장된 토큰과 다른 리프레시 토큰으로 재발급하면 재사용 의심 WARN을 남기고 저장된 토큰을 지운다")
+    @DisplayName("저장된 토큰과 다른 리프레시 토큰으로 재발급하면 재사용 의심 WARN을 남기고 저장된 토큰을 지운 뒤 REFRESH_TOKEN_NOT_FOUND로 실패한다")
     void reissueWarnsAndDeletesStoredTokenWhenRefreshTokenReused(CapturedOutput output) {
         // given
         givenValidRefreshToken(EXISTING_MEMBER_ID);

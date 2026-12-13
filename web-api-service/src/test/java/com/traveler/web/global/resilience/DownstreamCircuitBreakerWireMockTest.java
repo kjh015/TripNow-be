@@ -310,9 +310,9 @@ class DownstreamCircuitBreakerWireMockTest {
             assertThatThrownBy(() -> memberClientAdapter.getMemberNickname(1L))
                     .isInstanceOf(NoFallbackAvailableException.class)
                     .cause()
-                    .isInstanceOf(WebApiServiceException.class)
-                    .extracting("code.code")
-                    .isEqualTo("MEMBER404_1");
+                    .isInstanceOfSatisfying(
+                            WebApiServiceException.class,
+                            e -> assertThat(e.getCode().getCode()).isEqualTo("MEMBER404_1"));
         }
 
         // then

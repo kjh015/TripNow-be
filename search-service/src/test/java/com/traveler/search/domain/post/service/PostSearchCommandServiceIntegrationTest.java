@@ -2,6 +2,7 @@ package com.traveler.search.domain.post.service;
 
 import static com.traveler.search.testsupport.fixture.SearchFixture.READABLE_TIMESTAMP;
 import static com.traveler.search.testsupport.fixture.SearchFixture.nextId;
+import static com.traveler.search.testsupport.fixture.SearchFixture.postCreated;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -38,7 +39,7 @@ class PostSearchCommandServiceIntegrationTest extends IntegrationTestSupport {
         long postId = nextId();
 
         // when
-        commandService.createDocument(created(postId, "경주 황리단길"));
+        commandService.createDocument(postCreated(postId, "경주 황리단길", null));
 
         // then
         PostDocument doc = postDocumentRepository.findById(postId).orElseThrow();
@@ -55,7 +56,7 @@ class PostSearchCommandServiceIntegrationTest extends IntegrationTestSupport {
         // given
         long postId = nextId();
         long memberId = nextId();
-        PostSearchMessage.CreatedDTO message = created(postId, memberId, "중복 수신");
+        PostSearchMessage.CreatedDTO message = postCreated(postId, memberId, "FOOD", "중복 수신", null);
 
         // when
         commandService.createDocument(message);
@@ -72,7 +73,7 @@ class PostSearchCommandServiceIntegrationTest extends IntegrationTestSupport {
     void updateDocumentPartially() {
         // given
         long postId = nextId();
-        commandService.createDocument(created(postId, "원래 제목"));
+        commandService.createDocument(postCreated(postId, "원래 제목", null));
 
         // when
         commandService.updateDocument(new PostSearchMessage.UpdatedDTO(
@@ -90,7 +91,7 @@ class PostSearchCommandServiceIntegrationTest extends IntegrationTestSupport {
     void updateStatisticsIsIdempotent() {
         // given
         long postId = nextId();
-        commandService.createDocument(created(postId, "통계"));
+        commandService.createDocument(postCreated(postId, "통계", null));
         PostSearchMessage.StatUpdatedDTO stat = new PostSearchMessage.StatUpdatedDTO(postId, 4.0, 2L, 3L, 10L, 1_000L);
 
         // when
@@ -109,7 +110,7 @@ class PostSearchCommandServiceIntegrationTest extends IntegrationTestSupport {
     @DisplayName("syncedAt이 저장된 값보다 오래된 통계(재전송·순서 뒤바뀜)는 무시하고, 새로운 통계만 반영한다")
     void staleStatisticsAreIgnored() {
         long postId = nextId();
-        commandService.createDocument(created(postId, "통계 순서"));
+        commandService.createDocument(postCreated(postId, "통계 순서", null));
 
         commandService.updateStatistics(new PostSearchMessage.StatUpdatedDTO(postId, 4.0, 2L, 30L, 10L, 2_000L));
         commandService.updateStatistics(new PostSearchMessage.StatUpdatedDTO(postId, 1.0, 1L, 5L, 1L, 1_000L));
@@ -131,7 +132,7 @@ class PostSearchCommandServiceIntegrationTest extends IntegrationTestSupport {
     void deleteDocumentTwice() {
         // given
         long postId = nextId();
-        commandService.createDocument(created(postId, "삭제"));
+        commandService.createDocument(postCreated(postId, "삭제", null));
 
         // when
         commandService.deleteDocument(new PostSearchMessage.DeletedDTO(postId, null, null));
@@ -145,7 +146,7 @@ class PostSearchCommandServiceIntegrationTest extends IntegrationTestSupport {
     @DisplayName("(버전 없는 메시지) 삭제 후 도착한 갱신 이벤트는 404로 실패하고, 통계 이벤트는 보이지 않는 자리 표시 문서만 만든다")
     void updateAfterDeleteFails() {
         long postId = nextId();
-        commandService.createDocument(created(postId, "삭제 후 갱신"));
+        commandService.createDocument(postCreated(postId, "삭제 후 갱신", null));
         commandService.deleteDocument(new PostSearchMessage.DeletedDTO(postId, null, null));
 
         assertDocumentMissing(() -> commandService.updateDocument(new PostSearchMessage.UpdatedDTO(
@@ -167,24 +168,5 @@ class PostSearchCommandServiceIntegrationTest extends IntegrationTestSupport {
             assertThat(cause).isInstanceOf(ElasticsearchException.class);
             assertThat(((ElasticsearchException) cause).status()).isEqualTo(404);
         });
-    }
-
-    private static PostSearchMessage.CreatedDTO created(long postId, String title) {
-        return created(postId, 1L, title);
-    }
-
-    private static PostSearchMessage.CreatedDTO created(long postId, long memberId, String title) {
-        return new PostSearchMessage.CreatedDTO(
-                postId,
-                memberId,
-                title,
-                "본문",
-                "FOOD",
-                "GYEONGGI",
-                "황리단길",
-                "경상북도 경주시",
-                READABLE_TIMESTAMP,
-                List.of(new PostSearchMessage.ImageInfo("posts/" + memberId + "/a.png", 0)),
-                null);
     }
 }

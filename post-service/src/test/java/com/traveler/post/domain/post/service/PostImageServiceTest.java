@@ -86,7 +86,7 @@ class PostImageServiceTest {
                 "/temp/1/3f2b8c1e-5d4a-4e6b-9c7d-1a2b3c4d5e6f.png",
                 "images/2026/04/27/a1b2c3d4.png"
             })
-    @DisplayName("이 회원에게 발급된 임시 키 형식이 아니면 S3 호출 없이 거부된다")
+    @DisplayName("이 회원에게 발급된 임시 키 형식이 아니면 S3 호출 없이 S3_KEY_FORBIDDEN으로 실패한다")
     void rejectsKeyNotIssuedForMember(String key) {
         // when & then
         assertThatThrownBy(() -> postImageService.confirmUploads(MEMBER_ID, List.of(key)))
@@ -96,7 +96,7 @@ class PostImageServiceTest {
     }
 
     @Test
-    @DisplayName("거부할 키가 하나라도 있으면 어떤 키도 S3에 조회하지 않는다")
+    @DisplayName("거부할 키가 하나라도 있으면 어떤 키도 S3에 조회하지 않고 S3_KEY_FORBIDDEN으로 실패한다")
     void checksOwnershipOfAllKeysBeforeCallingS3() {
         // when & then
         assertThatThrownBy(
@@ -118,7 +118,7 @@ class PostImageServiceTest {
     }
 
     @Test
-    @DisplayName("병렬로 확정하다 다른 작업이 먼저 실패해도 진행 중이던 복사가 끝난 뒤 그 사본까지 지운다")
+    @DisplayName("병렬로 확정하다 다른 작업이 S3_FILE_NOT_FOUND로 먼저 실패해도 진행 중이던 복사가 끝난 뒤 그 사본까지 지우고 같은 오류로 실패한다")
     void waitsForRunningCopyBeforeRollback() throws Exception {
         // given
         ExecutorService executor = Executors.newFixedThreadPool(2);
@@ -192,7 +192,7 @@ class PostImageServiceTest {
     }
 
     @Test
-    @DisplayName("10MB 초과면 원본을 지우고 거부한다")
+    @DisplayName("10MB 초과면 원본을 지우고 S3_FILE_TOO_LARGE로 실패한다")
     void deletesAndRejectsOversizedObject() {
         // given
         given(s3Service.headObject(MEMBER_1_TEMP_KEY)).willReturn(size(S3Service.MAX_FILE_SIZE + 1));
@@ -236,7 +236,7 @@ class PostImageServiceTest {
     }
 
     @Test
-    @DisplayName("둘째 키에서 실패하면 첫째 키의 사본만 지우고 원래 오류를 던진다")
+    @DisplayName("둘째 키에서 S3_FILE_NOT_FOUND로 실패하면 첫째 키의 사본만 지우고 같은 오류로 실패한다")
     void rollsBackCopiesOnPartialFailure() {
         // given
         given(s3Service.headObject(MEMBER_1_TEMP_KEY)).willReturn(size(1024L));
@@ -270,7 +270,7 @@ class PostImageServiceTest {
     }
 
     @Test
-    @DisplayName("수정 요청에 이 게시글에 붙지 않은 본인의 posts/ 키가 있으면 거부된다")
+    @DisplayName("수정 요청에 이 게시글에 붙지 않은 본인의 posts/ 키가 있으면 S3_KEY_FORBIDDEN으로 실패한다")
     void updateRejectsPostKeyOfOtherPost() {
         // when & then
         assertThatThrownBy(() ->

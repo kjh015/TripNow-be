@@ -56,7 +56,7 @@ class AdminMemberQueryServiceTest {
     }
 
     @Test
-    @DisplayName("탈퇴 정리 미완료 조회의 허용하지 않은 정렬 필드는 조회 없이 거부한다")
+    @DisplayName("탈퇴 정리 미완료 조회의 허용하지 않은 정렬 필드는 조회 없이 MEMBER_INVALID_SORT로 실패한다")
     void pendingWithdrawalsRejectsUnknownSort() {
         // given
         Pageable pageable = PageRequest.of(0, 20, Sort.by("unknown"));

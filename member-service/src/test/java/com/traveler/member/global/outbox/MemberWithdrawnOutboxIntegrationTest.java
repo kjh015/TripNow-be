@@ -6,7 +6,6 @@ import static org.awaitility.Awaitility.await;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.traveler.member.domain.auth.support.JwtTokenProvider;
-import com.traveler.member.domain.member.entity.Member;
 import com.traveler.member.domain.member.enums.RoleType;
 import com.traveler.member.domain.member.repository.MemberRepository;
 import com.traveler.member.domain.member.service.command.AdminMemberCommandService;
@@ -15,6 +14,7 @@ import com.traveler.member.global.outbox.entity.Outbox;
 import com.traveler.member.global.outbox.enums.OutboxStatus;
 import com.traveler.member.global.outbox.repository.OutboxRepository;
 import com.traveler.member.testsupport.IntegrationTestSupport;
+import com.traveler.member.testsupport.fixture.MemberFixture;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -107,12 +107,7 @@ class MemberWithdrawnOutboxIntegrationTest extends IntegrationTestSupport {
     }
 
     private Long saveMember(String loginId) {
-        return memberRepository
-                .save(Member.builder()
-                        .loginId(loginId + "-" + UUID.randomUUID().toString().substring(0, 8))
-                        .nickname("탈퇴자")
-                        .build())
-                .getId();
+        return memberRepository.save(MemberFixture.withdrawingMember(loginId)).getId();
     }
 
     private Outbox findOutbox(Long memberId) {

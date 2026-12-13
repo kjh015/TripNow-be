@@ -3,6 +3,7 @@ package com.traveler.post.domain.post.service;
 import static com.traveler.post.testsupport.fixture.PostFixture.MEMBER_1_KEY;
 import static com.traveler.post.testsupport.fixture.PostFixture.MEMBER_1_KEY_2;
 import static com.traveler.post.testsupport.fixture.PostFixture.createDto;
+import static com.traveler.post.testsupport.fixture.PostFixture.post;
 import static com.traveler.post.testsupport.fixture.PostFixture.updateDto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -16,7 +17,6 @@ import com.traveler.post.domain.post.dto.event.PostEvent;
 import com.traveler.post.domain.post.entity.Post;
 import com.traveler.post.domain.post.entity.PostImage;
 import com.traveler.post.domain.post.entity.PostStats;
-import com.traveler.post.domain.post.entity.TravelPlace;
 import com.traveler.post.domain.post.mapper.PostMapper;
 import com.traveler.post.domain.post.mapper.TravelPlaceMapper;
 import com.traveler.post.domain.post.repository.PostRepository;
@@ -58,7 +58,8 @@ class PostServiceTest {
 
     @BeforeEach
     void setUp() {
-        given(postMapper.toCreateEntity(any(), any(), any())).willAnswer(invocation -> post(invocation.getArgument(2)));
+        given(postMapper.toCreateEntity(any(), any(), any()))
+                .willAnswer(invocation -> post(POST_ID, invocation.getArgument(2)));
         given(postRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -90,7 +91,7 @@ class PostServiceTest {
         @DisplayName("기존 키를 유지하고 복사한 키를 붙인다")
         void updateAttachesCopiedKey() {
             // given
-            Post post = post(MEMBER_ID);
+            Post post = post(POST_ID, MEMBER_ID);
             post.setImages(List.of(MEMBER_1_KEY));
             given(postRepository.findByIdWithDetailsForUpdate(POST_ID)).willReturn(Optional.of(post));
 
@@ -113,7 +114,7 @@ class PostServiceTest {
         @DisplayName("이미지를 빼면 삭제 이벤트가 발행된다")
         void updateRemovingImagePublishesDeleteEvent() {
             // given
-            Post post = post(MEMBER_ID);
+            Post post = post(POST_ID, MEMBER_ID);
             post.setImages(List.of(MEMBER_1_KEY, MEMBER_1_KEY_2));
             given(postRepository.findByIdWithDetailsForUpdate(POST_ID)).willReturn(Optional.of(post));
             PostEvent.ImagesDelete event = new PostEvent.ImagesDelete(null);
@@ -131,7 +132,7 @@ class PostServiceTest {
         @DisplayName("images가 null이면 이미지를 그대로 둔다")
         void updateWithoutImagesKeepsImages() {
             // given
-            Post post = post(MEMBER_ID);
+            Post post = post(POST_ID, MEMBER_ID);
             post.setImages(List.of(MEMBER_1_KEY));
             given(postRepository.findByIdWithDetailsForUpdate(POST_ID)).willReturn(Optional.of(post));
 
@@ -143,10 +144,10 @@ class PostServiceTest {
         }
 
         @Test
-        @DisplayName("확정 후 트랜잭션 시작 전에 이미지가 바뀌어 확정하지 않은 키가 생기면 거부된다")
+        @DisplayName("확정 후 트랜잭션 시작 전에 이미지가 바뀌어 확정하지 않은 키가 생기면 S3_KEY_FORBIDDEN으로 실패한다")
         void updateRejectsKeyChangedAfterConfirm() {
             // given
-            Post inTransaction = post(MEMBER_ID);
+            Post inTransaction = post(POST_ID, MEMBER_ID);
             given(postRepository.findByIdWithDetailsForUpdate(POST_ID)).willReturn(Optional.of(inTransaction));
 
             // when & then
@@ -163,7 +164,7 @@ class PostServiceTest {
     @DisplayName("타인 게시글의 이미지 키 조회는 거부된다")
     void getOwnedImageKeysRejectsNonOwner() {
         // given
-        given(postRepository.findByIdWithDetails(POST_ID)).willReturn(Optional.of(post(2L)));
+        given(postRepository.findByIdWithDetails(POST_ID)).willReturn(Optional.of(post(POST_ID, 2L)));
 
         // when & then
         assertThatThrownBy(() -> postService.getOwnedImageKeys(POST_ID, MEMBER_ID))
@@ -200,13 +201,5 @@ class PostServiceTest {
 
         // then
         verify(eventPublisher, never()).publishEvent(any());
-    }
-
-    private static Post post(Long memberId) {
-        return Post.builder()
-                .id(POST_ID)
-                .memberId(memberId)
-                .travelPlace(TravelPlace.builder().build())
-                .build();
     }
 }

@@ -5,7 +5,6 @@ import static org.awaitility.Awaitility.await;
 
 import com.traveler.common.core.response.PageResponse;
 import com.traveler.member.domain.member.dto.response.AdminMemberResponse;
-import com.traveler.member.domain.member.entity.Member;
 import com.traveler.member.domain.member.entity.MemberWithdrawal;
 import com.traveler.member.domain.member.enums.ContentDeletionStatus;
 import com.traveler.member.domain.member.enums.WithdrawalReason;
@@ -14,6 +13,7 @@ import com.traveler.member.domain.member.repository.MemberWithdrawalRepository;
 import com.traveler.member.domain.member.service.command.AdminMemberCommandService;
 import com.traveler.member.domain.member.service.query.AdminMemberQueryService;
 import com.traveler.member.testsupport.IntegrationTestSupport;
+import com.traveler.member.testsupport.fixture.MemberFixture;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -120,12 +120,8 @@ class PostEventConsumerIntegrationTest extends IntegrationTestSupport {
     }
 
     private Long withdrawnMember(String loginId) {
-        Long memberId = memberRepository
-                .save(Member.builder()
-                        .loginId(loginId + "-" + UUID.randomUUID().toString().substring(0, 8))
-                        .nickname("탈퇴자")
-                        .build())
-                .getId();
+        Long memberId =
+                memberRepository.save(MemberFixture.withdrawingMember(loginId)).getId();
         adminMemberCommandService.deleteMember(memberId);
         return memberId;
     }

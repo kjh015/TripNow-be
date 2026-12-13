@@ -177,7 +177,7 @@ class MemberClientAdapterWireMockTest {
     }
 
     @Test
-    @DisplayName("성공 응답인데 result가 비어 있으면 DecodeException으로 감싸진 채 전파되어 기본 닉네임을 쓰지 않는다(현재 동작)")
+    @DisplayName("성공 응답인데 result가 비어 있으면 SERVICE_RESPONSE_EMPTY가 DecodeException으로 감싸진 채 전파되어 기본 닉네임을 쓰지 않는다(현재 동작)")
     void emptyResultPropagatesAsDecodeException() {
         // given
         // ValidatedFeignDecoder의 SERVICE_RESPONSE_EMPTY(500)를 Feign이 DecodeException으로 감싸

@@ -2,6 +2,7 @@ package com.traveler.search.domain.post.service;
 
 import static com.traveler.search.testsupport.fixture.SearchFixture.READABLE_TIMESTAMP;
 import static com.traveler.search.testsupport.fixture.SearchFixture.nextId;
+import static com.traveler.search.testsupport.fixture.SearchFixture.postCreated;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -62,7 +63,7 @@ class PostVersionedIndexingIntegrationTest extends IntegrationTestSupport {
 
         // when
         commandService.updateDocument(updated(postId, "수정한 제목", 1L));
-        commandService.createDocument(created(postId, "처음 제목", 0L));
+        commandService.createDocument(postCreated(postId, "처음 제목", 0L));
 
         // then
         PostDocument doc = postDocumentRepository.findById(postId).orElseThrow();
@@ -83,12 +84,12 @@ class PostVersionedIndexingIntegrationTest extends IntegrationTestSupport {
         String category = "CAT-" + UUID.randomUUID();
         String title = "tomb" + postId;
 
-        commandService.createDocument(created(postId, memberId, category, title, 0L));
+        commandService.createDocument(postCreated(postId, memberId, category, title, 0L));
         refresh();
         assertVisible(postId, memberId, category, title, true);
 
         commandService.deleteDocument(deleted(postId, 1L));
-        commandService.createDocument(created(postId, memberId, category, title, 0L));
+        commandService.createDocument(postCreated(postId, memberId, category, title, 0L));
         refresh();
 
         PostDocument doc = postDocumentRepository.findById(postId).orElseThrow();
@@ -106,7 +107,7 @@ class PostVersionedIndexingIntegrationTest extends IntegrationTestSupport {
 
         // when
         commandService.deleteDocument(deleted(postId, 1L));
-        commandService.createDocument(created(postId, "늦게 온 생성", 0L));
+        commandService.createDocument(postCreated(postId, "늦게 온 생성", 0L));
 
         // then
         PostDocument doc = postDocumentRepository.findById(postId).orElseThrow();
@@ -119,12 +120,12 @@ class PostVersionedIndexingIntegrationTest extends IntegrationTestSupport {
     void restoreAfterDeleteKeepsStatistics() {
         // given
         long postId = nextId();
-        commandService.createDocument(created(postId, "복구할 글", 0L));
+        commandService.createDocument(postCreated(postId, "복구할 글", 0L));
         commandService.updateStatistics(new PostSearchMessage.StatUpdatedDTO(postId, 4.0, 2L, 3L, 10L, 1_000L));
 
         // when
         commandService.deleteDocument(deleted(postId, 1L));
-        commandService.createDocument(created(postId, "복구할 글", 2L));
+        commandService.createDocument(postCreated(postId, "복구할 글", 2L));
 
         // then
         PostDocument doc = postDocumentRepository.findById(postId).orElseThrow();
@@ -142,7 +143,7 @@ class PostVersionedIndexingIntegrationTest extends IntegrationTestSupport {
         long postId = nextId();
         PostSearchMessage.UpdatedDTO update = updated(postId, "두 번 온 수정", 1L);
 
-        commandService.createDocument(created(postId, "처음", 0L));
+        commandService.createDocument(postCreated(postId, "처음", 0L));
         commandService.updateDocument(update);
         PostDocument once = postDocumentRepository.findById(postId).orElseThrow();
         commandService.updateDocument(update);
@@ -163,13 +164,13 @@ class PostVersionedIndexingIntegrationTest extends IntegrationTestSupport {
     void statisticsAndContentDoNotOverwriteEachOther() {
         // given
         long postId = nextId();
-        commandService.createDocument(created(postId, "통계 섞임", 0L));
+        commandService.createDocument(postCreated(postId, "통계 섞임", 0L));
 
         // when
         commandService.updateStatistics(new PostSearchMessage.StatUpdatedDTO(postId, 4.0, 2L, 30L, 10L, 2_000L));
         commandService.updateDocument(updated(postId, "통계 뒤 수정", 1L));
         // 늦게 온 예전 본문(v0)과 예전 통계(syncedAt 1000)
-        commandService.createDocument(created(postId, "통계 섞임", 0L));
+        commandService.createDocument(postCreated(postId, "통계 섞임", 0L));
         commandService.updateStatistics(new PostSearchMessage.StatUpdatedDTO(postId, 1.0, 1L, 1L, 1L, 1_000L));
 
         // then
@@ -187,7 +188,7 @@ class PostVersionedIndexingIntegrationTest extends IntegrationTestSupport {
     void updatedTitleChangesChosung() {
         // given
         long postId = nextId();
-        commandService.createDocument(created(postId, "경주 여행", 0L));
+        commandService.createDocument(postCreated(postId, "경주 여행", 0L));
 
         // when
         commandService.updateDocument(updated(postId, "부산 바다", 1L));
@@ -201,7 +202,7 @@ class PostVersionedIndexingIntegrationTest extends IntegrationTestSupport {
     @DisplayName("버전 없는 메시지 뒤에 버전 있는 메시지가 오면 버전 있는 메시지가 반영된다")
     void versionedMessageAfterLegacyDocument() {
         long postId = nextId();
-        commandService.createDocument(created(postId, "예전 메시지", null));
+        commandService.createDocument(postCreated(postId, "예전 메시지", null));
         assertThat(postDocumentRepository.findById(postId).orElseThrow().getPostVersion())
                 .isNull();
 
@@ -225,7 +226,7 @@ class PostVersionedIndexingIntegrationTest extends IntegrationTestSupport {
                 expired, 1L, now.minus(8, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MICROS)));
         commandService.deleteDocument(new PostSearchMessage.DeletedDTO(
                 recent, 1L, now.minus(6, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MICROS)));
-        commandService.createDocument(created(active, "살아 있는 글", 0L));
+        commandService.createDocument(postCreated(active, "살아 있는 글", 0L));
         refresh();
 
         // when
@@ -271,7 +272,7 @@ class PostVersionedIndexingIntegrationTest extends IntegrationTestSupport {
         String title = "placeholder" + postId;
         commandService.updateStatistics(stat(postId, 3L, 10L, 1_000L));
 
-        commandService.createDocument(created(postId, memberId, category, title, 0L));
+        commandService.createDocument(postCreated(postId, memberId, category, title, 0L));
         refresh();
 
         PostDocument doc = postDocumentRepository.findById(postId).orElseThrow();
@@ -301,7 +302,7 @@ class PostVersionedIndexingIntegrationTest extends IntegrationTestSupport {
 
         // when
         commandService.deleteDocument(deleted(postId, 1L));
-        commandService.createDocument(created(postId, "늦게 온 생성", 0L));
+        commandService.createDocument(postCreated(postId, "늦게 온 생성", 0L));
 
         // then
         PostDocument doc = postDocumentRepository.findById(postId).orElseThrow();
@@ -341,7 +342,7 @@ class PostVersionedIndexingIntegrationTest extends IntegrationTestSupport {
         long placeholder = nextId();
         long active = nextId();
         commandService.updateStatistics(stat(placeholder, 3L, 10L, 1_000L));
-        commandService.createDocument(created(active, "살아 있는 글", 0L));
+        commandService.createDocument(postCreated(active, "살아 있는 글", 0L));
         commandService.updateStatistics(stat(active, 1L, 1L, 1_000L));
         refresh();
 
@@ -359,8 +360,8 @@ class PostVersionedIndexingIntegrationTest extends IntegrationTestSupport {
         // given
         long versioned = nextId();
         long legacy = nextId();
-        commandService.createDocument(created(versioned, "버전 있는 글", 0L));
-        commandService.createDocument(created(legacy, "예전 글", null));
+        commandService.createDocument(postCreated(versioned, "버전 있는 글", 0L));
+        commandService.createDocument(postCreated(legacy, "예전 글", null));
 
         // when
         commandService.updateStatistics(stat(versioned, 5L, 9L, 1_000L));
@@ -459,26 +460,6 @@ class PostVersionedIndexingIntegrationTest extends IntegrationTestSupport {
 
     private void refresh() {
         operations.indexOps(PostDocument.class).refresh();
-    }
-
-    private static PostSearchMessage.CreatedDTO created(long postId, String title, Long version) {
-        return created(postId, 1L, "FOOD", title, version);
-    }
-
-    private static PostSearchMessage.CreatedDTO created(
-            long postId, long memberId, String category, String title, Long version) {
-        return new PostSearchMessage.CreatedDTO(
-                postId,
-                memberId,
-                title,
-                "본문",
-                category,
-                "GYEONGGI",
-                "황리단길",
-                "경상북도 경주시",
-                READABLE_TIMESTAMP,
-                List.of(new PostSearchMessage.ImageInfo("posts/" + memberId + "/a.png", 1)),
-                version);
     }
 
     private static PostSearchMessage.UpdatedDTO updated(long postId, String title, long version) {

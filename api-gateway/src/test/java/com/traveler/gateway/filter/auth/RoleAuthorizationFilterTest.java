@@ -68,7 +68,7 @@ class RoleAuthorizationFilterTest {
     }
 
     @Test
-    @DisplayName("라우트 설정에 requiredRole이 없으면 권한과 관계없이 500으로 막는다")
+    @DisplayName("라우트 설정에 requiredRole이 없으면 권한과 관계없이 INTERNAL_SERVER_ERROR로 막는다")
     void rejectsMisconfiguredRoute() {
         // given
         MockServerWebExchange exchange = exchangeWith(List.of(ADMIN));

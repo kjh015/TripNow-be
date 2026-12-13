@@ -173,7 +173,8 @@ class MemberCommandServiceTest {
     }
 
     @Test
-    @DisplayName("탈퇴하지 않은 회원과 아이디·이메일·닉네임이 겹치면 각각의 오류로 거부한다")
+    @DisplayName(
+            "탈퇴하지 않은 회원과 아이디·이메일·닉네임이 겹치면 각각 MEMBER_EXISTS_LOGINID·MEMBER_EXISTS_EMAIL·MEMBER_EXISTS_NICKNAME으로 실패한다")
     void signUpRejectsDuplicates() {
         given(memberRepository.existsByLoginIdAndIsDeletedFalse(SIGN_UP.loginId()))
                 .willReturn(true);
@@ -193,7 +194,7 @@ class MemberCommandServiceTest {
     }
 
     @Test
-    @DisplayName("선검사를 통과했지만 저장 시 유니크 제약에 걸리면(동시 가입) 중복 회원 오류로 바꾼다")
+    @DisplayName("선검사를 통과했지만 저장 시 유니크 제약에 걸리면(동시 가입) MEMBER_ALREADY_EXISTS로 바꾼다")
     void signUpFailsWhenDuplicateKeyOnSave() {
         // given
         given(memberMapper.toCreateEntity(any(), any()))
@@ -207,7 +208,7 @@ class MemberCommandServiceTest {
     }
 
     @Test
-    @DisplayName("중복 키가 아닌 무결성 위반은 DB 오류로 바꾼다")
+    @DisplayName("중복 키가 아닌 무결성 위반은 DATABASE_ERROR로 바꾼다")
     void signUpFailsWhenOtherIntegrityViolation() {
         // given
         given(memberMapper.toCreateEntity(any(), any()))

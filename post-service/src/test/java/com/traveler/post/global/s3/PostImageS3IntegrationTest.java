@@ -168,7 +168,7 @@ class PostImageS3IntegrationTest {
     }
 
     @Test
-    @DisplayName("10MB를 넘는 파일은 temp/ 원본을 지우고 거부된다")
+    @DisplayName("10MB를 넘는 파일은 temp/ 원본을 지우고 S3_FILE_TOO_LARGE로 실패한다")
     void deletesOversizedUpload() throws Exception {
         // given
         String tempKey = upload(new byte[(int) S3Service.MAX_FILE_SIZE + 1]);

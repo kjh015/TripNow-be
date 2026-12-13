@@ -51,7 +51,7 @@ class ImageTypeConsistencyTest {
     }
 
     @Test
-    @DisplayName("gif는 세 계층 모두에서 거부된다")
+    @DisplayName("gif는 세 계층 모두에서 거부되고, 서비스는 S3_INVALID_FILE_EXTENSION·S3_INVALID_CONTENT_TYPE으로 실패한다")
     void gifRejectedEverywhere() {
         // when & then
         assertThat(validator.isValid("image/gif", null)).isFalse();
@@ -78,7 +78,7 @@ class ImageTypeConsistencyTest {
     }
 
     @Test
-    @DisplayName("확장자와 MIME 타입이 짝이 맞지 않으면 거부된다")
+    @DisplayName("확장자와 MIME 타입이 짝이 맞지 않으면 S3_INVALID_FILE_TYPE으로 실패한다")
     void mismatchedExtensionAndContentTypeRejected() {
         // when & then
         assertThatThrownBy(() -> postImageService.getPresignedUrl(1L, "photo.png", "image/jpeg"))
