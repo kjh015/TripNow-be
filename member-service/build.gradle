@@ -45,6 +45,9 @@ dependencies {
     testImplementation 'org.awaitility:awaitility'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
+    // ArchUnit (모듈 안 계층 규칙, ArchitectureTest)
+    testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
+
     // Feign 계약 제공자 검증 (Spring Cloud Contract)
     testImplementation 'org.springframework.cloud:spring-cloud-starter-contract-verifier'
 
