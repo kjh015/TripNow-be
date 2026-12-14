@@ -36,6 +36,7 @@ class WebApiServiceExceptionAdviceTest {
     @Test
     @DisplayName("하위 서비스 타임아웃·연결 실패는 서킷이 열렸을 때와 같은 503 WEB503_1로 응답한다")
     void respondsServiceUnavailableOnRetryableException() throws Exception {
+        // when & then
         mockMvc.perform(get("/timeout"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("WEB503_1"));
@@ -44,6 +45,7 @@ class WebApiServiceExceptionAdviceTest {
     @Test
     @DisplayName("재발급 요청에 리프레시 토큰이 없으면 401 WEB401_1로 응답한다")
     void respondsUnauthorizedOnRefreshTokenMissing() throws Exception {
+        // when & then
         mockMvc.perform(get("/refresh-token-missing"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("WEB401_1"));
@@ -52,6 +54,7 @@ class WebApiServiceExceptionAdviceTest {
     @Test
     @DisplayName("서킷이 감싼 서킷 열림 예외는 503 WEB503_1로 응답한다")
     void respondsServiceUnavailableOnWrappedCallNotPermitted() throws Exception {
+        // when & then
         mockMvc.perform(get("/wrapped/circuit-open"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("WEB503_1"));
@@ -60,6 +63,7 @@ class WebApiServiceExceptionAdviceTest {
     @Test
     @DisplayName("감싸지 않은 서킷 열림 예외도 503 WEB503_1로 응답한다")
     void respondsServiceUnavailableOnCallNotPermitted() throws Exception {
+        // when & then
         mockMvc.perform(get("/circuit-open"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("WEB503_1"));
@@ -68,6 +72,7 @@ class WebApiServiceExceptionAdviceTest {
     @Test
     @DisplayName("서킷이 감싼 하위 서비스 4xx는 하위 코드와 상태 그대로 응답한다")
     void respondsDownstreamCodeOnWrappedClientError() throws Exception {
+        // when & then
         mockMvc.perform(get("/wrapped/not-found"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("MEMBER404_1"));
@@ -76,6 +81,7 @@ class WebApiServiceExceptionAdviceTest {
     @Test
     @DisplayName("서킷이 감싼 타임아웃·연결 실패는 503 WEB503_1로 응답한다")
     void respondsServiceUnavailableOnWrappedRetryableException() throws Exception {
+        // when & then
         mockMvc.perform(get("/wrapped/timeout"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("WEB503_1"));

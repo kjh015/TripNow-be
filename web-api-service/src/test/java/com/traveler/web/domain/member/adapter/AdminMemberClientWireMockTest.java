@@ -87,7 +87,8 @@ class AdminMemberClientWireMockTest {
 
     @Test
     @DisplayName("검색 조건과 페이지·정렬이 모두 쿼리 파라미터로 나간다")
-    void getMembers_sendsConditionAndPageable() {
+    void getMembersSendsConditionAndPageable() {
+        // given
         AdminMemberClientRequest.SearchDTO condition = new AdminMemberClientRequest.SearchDTO(
                 "여행",
                 Provider.KAKAO,
@@ -96,9 +97,11 @@ class AdminMemberClientWireMockTest {
                 LocalDate.of(2026, 10, 1),
                 LocalDate.of(2026, 10, 31));
 
+        // when
         adminMemberClientAdapter.getMembers(
                 condition, PageRequest.of(2, 20, Sort.by(Sort.Direction.DESC, "createdAt")));
 
+        // then
         WIRE_MOCK.verify(getRequestedFor(urlPathEqualTo("/v1/admin/members"))
                 .withQueryParam("keyword", equalTo("여행"))
                 .withQueryParam("provider", equalTo("KAKAO"))
@@ -113,12 +116,15 @@ class AdminMemberClientWireMockTest {
 
     @Test
     @DisplayName("탈퇴 미완료 조회는 member-service 경로로 페이지·정렬을 보낸다")
-    void getPendingWithdrawals_sendsPageable() {
+    void getPendingWithdrawalsSendsPageable() {
+        // given
         WIRE_MOCK.stubFor(
                 get(urlPathEqualTo("/v1/admin/members/withdrawals/pending")).willReturn(okJson(EMPTY_PAGE)));
 
+        // when
         adminMemberClientAdapter.getPendingWithdrawals(PageRequest.of(1, 20, Sort.by(Sort.Direction.ASC, "createdAt")));
 
+        // then
         WIRE_MOCK.verify(getRequestedFor(urlPathEqualTo("/v1/admin/members/withdrawals/pending"))
                 .withQueryParam("page", equalTo("1"))
                 .withQueryParam("size", equalTo("20"))
@@ -127,10 +133,12 @@ class AdminMemberClientWireMockTest {
 
     @Test
     @DisplayName("비운 조건은 쿼리 파라미터로 보내지 않는다")
-    void getMembers_omitsEmptyCondition() {
+    void getMembersOmitsEmptyCondition() {
+        // when
         adminMemberClientAdapter.getMembers(
                 new AdminMemberClientRequest.SearchDTO(null, null, null, null, null, null), PageRequest.of(0, 10));
 
+        // then
         String url = WIRE_MOCK.getAllServeEvents().get(0).getRequest().getUrl();
         assertThat(url).doesNotContain("keyword", "provider", "role", "deleted", "joined");
     }

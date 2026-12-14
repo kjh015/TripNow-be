@@ -36,6 +36,7 @@ class RateLimitIntegrationTest extends RateLimitTestSupport {
     @Test
     @DisplayName("한도 안에서는 하위 서비스로 보내고 남은 토큰 헤더를 붙인다. 한도를 넘으면 429")
     void rejectsAfterLimit() {
+        // given
         for (int i = 0; i < LOGIN_LIMIT; i++) {
             EntityExchangeResult<byte[]> result = login("10.1.0.1");
             assertThat(result.getStatus()).isEqualTo(HttpStatus.OK);
@@ -43,7 +44,10 @@ class RateLimitIntegrationTest extends RateLimitTestSupport {
                     .isNotNull();
         }
 
+        // when
         EntityExchangeResult<byte[]> rejected = login("10.1.0.1");
+
+        // then
         assertThat(rejected.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
         // 보내는 동안 초당 1토큰이 다시 채워질 수 있어 0으로 고정하지 않는다. 요청 1건에 필요한 6개보다 적으면 거절이 맞다
         assertThat(Integer.parseInt(rejected.getResponseHeaders().getFirst("X-RateLimit-Remaining")))
@@ -53,20 +57,24 @@ class RateLimitIntegrationTest extends RateLimitTestSupport {
     @Test
     @DisplayName("X-Forwarded-For 앞쪽 값을 바꿔 보내도 ALB가 붙인 마지막 값이 같으면 같은 한도로 센다")
     void spoofedForwardedForDoesNotBypass() {
+        // given
         for (int i = 0; i < LOGIN_LIMIT; i++) {
             assertThat(login("6.6.6." + i + ", 10.2.0.1").getStatus()).isEqualTo(HttpStatus.OK);
         }
 
+        // when & then
         assertThat(login("7.7.7.7, 10.2.0.1").getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
     }
 
     @Test
     @DisplayName("한 IP가 한도를 넘어도 다른 IP는 막히지 않는다")
     void limitsPerIp() {
+        // given
         for (int i = 0; i <= LOGIN_LIMIT; i++) {
             login("10.3.0.1");
         }
 
+        // when & then
         assertThat(login("10.3.0.2").getStatus()).isEqualTo(HttpStatus.OK);
     }
 
@@ -84,12 +92,14 @@ class RateLimitIntegrationTest extends RateLimitTestSupport {
     @Test
     @DisplayName("빈 키는 막는다(deny-empty-key 기본값 true)")
     void deniesEmptyKeyByDefault() {
+        // when & then
         assertThat(rateLimiterFilterFactory.isDenyEmptyKey()).isTrue();
     }
 
     @Test
     @DisplayName("yml의 정책 4개가 기준·한도 그대로 바인딩된다")
     void bindsPolicies() {
+        // when & then
         assertThat(rateLimitProperties.policies())
                 .containsOnlyKeys("signup", "login", "write", "search")
                 .containsEntry("signup", new Policy(KeyType.IP, 1, 60, 6))
@@ -99,11 +109,13 @@ class RateLimitIntegrationTest extends RateLimitTestSupport {
     }
 
     @Test
-    @DisplayName("없는 정책 이름이면 필터를 만들 때 실패한다 (그 라우트는 빠지고 GatewayRouteMappingTest가 잡는다)")
+    @DisplayName("없는 정책 이름이면 필터를 만들 때 실패한다 (그 라우트는 빠지고 GatewayRouteMappingIntegrationTest가 잡는다)")
     void unknownPolicyFails() {
+        // given
         RateLimitFilter.Config config = new RateLimitFilter.Config();
         config.setPolicy("wirte");
 
+        // when & then
         assertThatThrownBy(() -> rateLimitFilter.apply(config))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("wirte");

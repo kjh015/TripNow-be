@@ -64,14 +64,17 @@ class PostVersionEventTest {
             new AuditLogger());
 
     @Test
-    @DisplayName("수정: 잠금 조회로 읽고, UPDATED 이벤트·응답에 올라간 버전과 게시글 전체 상태를 싣는다")
+    @DisplayName("게시글을 수정하면 잠금 조회로 읽고, UPDATED 이벤트·응답에 올라간 버전과 게시글 전체 상태를 싣는다")
     void updatePublishesSnapshotWithVersion() {
+        // given
         Post post = post();
         given(postRepository.findByIdWithDetailsForUpdate(POST_ID)).willReturn(Optional.of(post));
 
+        // when
         PostResponse.UpdateDTO response =
                 postService.updatePost(POST_ID, MEMBER_ID, updateDto("새 제목", "새 본문", "새 장소"), null, List.of());
 
+        // then
         PostMessage.UpdatedDTO msg = lastEvent(PostEvent.Updated.class).postMsg();
         assertThat(post.getContentVersion()).isEqualTo(1L);
         assertThat(msg.version()).isEqualTo(post.getContentVersion());
@@ -89,12 +92,14 @@ class PostVersionEventTest {
     }
 
     @Test
-    @DisplayName("수정: 제목·본문은 그대로 두고 장소·이미지만 바꿔도 버전이 오른다")
+    @DisplayName("게시글 수정에서 제목·본문은 그대로 두고 장소·이미지만 바꿔도 버전이 오른다")
     void updateOnlyPlaceAndImagesIncreasesVersion() {
+        // given
         Post post = post();
         post.setImages(List.of(MEMBER_1_KEY));
         given(postRepository.findByIdWithDetailsForUpdate(POST_ID)).willReturn(Optional.of(post));
 
+        // when
         PostResponse.UpdateDTO response = postService.updatePost(
                 POST_ID,
                 MEMBER_ID,
@@ -102,6 +107,7 @@ class PostVersionEventTest {
                 List.of(MEMBER_1_KEY_2, MEMBER_1_KEY),
                 List.of(MEMBER_1_KEY_2));
 
+        // then
         assertThat(lastEvent(PostEvent.Updated.class).postMsg().version()).isEqualTo(1L);
         // 응답 이미지는 정렬 순서대로
         assertThat(response.images())
@@ -110,8 +116,9 @@ class PostVersionEventTest {
     }
 
     @Test
-    @DisplayName("작성: CREATED 이벤트와 응답의 버전은 0이다")
+    @DisplayName("게시글을 작성하면 CREATED 이벤트와 응답의 버전은 0이다")
     void createPublishesVersionZero() {
+        // given
         given(postRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
         PostService service = new PostService(
                 postRepository,
@@ -122,11 +129,13 @@ class PostVersionEventTest {
                 eventPublisher,
                 postHardDeleter);
 
+        // when
         PostResponse.CreateDTO response = service.createPost(
                 MEMBER_ID,
                 new PostRequest.CreateDTO("제목", "본문", "장소", "주소", Category.FOOD, Region.SEOUL, List.of()),
                 List.of(MEMBER_1_KEY));
 
+        // then
         PostMessage.CreatedDTO msg = lastEvent(PostEvent.Created.class).postMsg();
         assertThat(msg.version()).isZero();
         assertThat(response.version()).isZero();
@@ -138,13 +147,16 @@ class PostVersionEventTest {
     }
 
     @Test
-    @DisplayName("삭제: 잠금 조회로 읽고, DELETED 이벤트·응답에 올라간 버전과 삭제 시각을 싣는다")
+    @DisplayName("게시글을 삭제하면 잠금 조회로 읽고, DELETED 이벤트·응답에 올라간 버전과 삭제 시각을 싣는다")
     void deletePublishesVersionAndDeletedAt() {
+        // given
         Post post = post();
         given(postRepository.findByIdForUpdate(POST_ID)).willReturn(Optional.of(post));
 
+        // when
         PostResponse.DeleteDTO response = postService.deletePost(POST_ID, MEMBER_ID);
 
+        // then
         PostMessage.DeletedDTO msg = lastEvent(PostEvent.Deleted.class).postMsg();
         assertThat(msg.version()).isEqualTo(1L).isEqualTo(post.getContentVersion());
         assertThat(msg.deletedAt()).isEqualTo(post.getDeletedAt()).isNotNull();
@@ -153,19 +165,22 @@ class PostVersionEventTest {
     }
 
     @Test
-    @DisplayName("탈퇴 정리: 잠금 조회로 읽고 게시글마다 올라간 버전으로 DELETED를 발행한다")
+    @DisplayName("탈퇴한 회원의 글을 정리하면 잠금 조회로 읽고 게시글마다 올라간 버전으로 DELETED를 발행한다")
     void deleteByMemberPublishesVersions() {
+        // given
         Post first = post();
         given(postRepository.findForUpdateByMemberIdOrderByIdAsc(MEMBER_ID, Limit.of(10)))
                 .willReturn(List.of(first));
 
+        // when
         postService.deleteByMember(MEMBER_ID, 10);
 
+        // then
         assertThat(lastEvent(PostEvent.Deleted.class).postMsg().version()).isEqualTo(1L);
     }
 
     @Test
-    @DisplayName("관리자 삭제·복구: 잠금 조회로 읽고 이벤트 버전이 엔티티 버전과 같다")
+    @DisplayName("관리자가 삭제·복구하면 잠금 조회로 읽고 이벤트 버전이 엔티티 버전과 같다")
     void adminDeleteAndRestore() {
         Post post = post();
         given(postRepository.findByIdForAdminWithLock(POST_ID)).willReturn(Optional.of(post));
@@ -179,15 +194,18 @@ class PostVersionEventTest {
     }
 
     @Test
-    @DisplayName("영구 삭제: 소프트 삭제 전 글이면 버전을 올린 DELETED를 발행한다")
+    @DisplayName("소프트 삭제 전 글을 영구 삭제하면 버전을 올린 DELETED를 발행한다")
     void permanentDeleteOfActivePostPublishesHigherVersion() {
+        // given
         Post post = post();
         post.update("수정", "수정"); // 버전 1
         long before = post.getContentVersion();
         given(postRepository.findByIdForAdminWithLock(POST_ID)).willReturn(Optional.of(post));
 
+        // when
         adminPostService.permanentlyDeletePost(POST_ID);
 
+        // then
         PostMessage.DeletedDTO msg = lastEvent(PostEvent.Deleted.class).postMsg();
         assertThat(msg.version()).isGreaterThan(before);
         assertThat(msg.deletedAt()).isNotNull();

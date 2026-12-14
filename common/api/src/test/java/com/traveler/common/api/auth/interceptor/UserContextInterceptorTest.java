@@ -26,13 +26,16 @@ class UserContextInterceptorTest {
 
     @Test
     @DisplayName("세 헤더가 모두 있으면 인증 컨텍스트를 만든다")
-    void allHeaders() {
+    void createsContextWhenAllHeadersPresent() {
+        // given
         request.addHeader(AuthConstants.X_USER_ID, "1");
         request.addHeader(AuthConstants.X_USER_ROLES, "ROLE_USER, ROLE_ADMIN");
         request.addHeader(AuthConstants.X_ACCESS_TOKEN, "token");
 
+        // when
         preHandle();
 
+        // then
         UserContext context = UserContextHolder.getContext();
         assertThat(context.id()).isEqualTo(1L);
         assertThat(context.roles()).containsExactly("ROLE_USER", "ROLE_ADMIN");
@@ -41,12 +44,15 @@ class UserContextInterceptorTest {
 
     @Test
     @DisplayName("X-User-Roles만 없으면 빈 권한의 인증 요청으로 본다")
-    void rolesMissing() {
+    void createsContextWithEmptyRolesWhenRolesHeaderMissing() {
+        // given
         request.addHeader(AuthConstants.X_USER_ID, "1");
         request.addHeader(AuthConstants.X_ACCESS_TOKEN, "token");
 
+        // when
         preHandle();
 
+        // then
         UserContext context = UserContextHolder.getContext();
         assertThat(context.id()).isEqualTo(1L);
         assertThat(context.roles()).isEmpty();
@@ -54,34 +60,42 @@ class UserContextInterceptorTest {
 
     @Test
     @DisplayName("인증 헤더가 전부 없으면 비로그인 요청으로 통과한다")
-    void noHeaders() {
+    void passesAsAnonymousWhenNoAuthHeaders() {
+        // when
         preHandle();
 
+        // then
         assertThat(UserContextHolder.getContext()).isNull();
     }
 
     @Test
-    @DisplayName("X-User-Id만 있으면 400")
-    void userIdOnly() {
+    @DisplayName("X-User-Id만 있으면 BAD_REQUEST로 실패한다")
+    void failsWhenOnlyUserIdPresent() {
+        // given
         request.addHeader(AuthConstants.X_USER_ID, "1");
 
+        // when & then
         assertBadRequest();
     }
 
     @Test
-    @DisplayName("X-Access-Token만 있으면 400")
-    void accessTokenOnly() {
+    @DisplayName("X-Access-Token만 있으면 BAD_REQUEST로 실패한다")
+    void failsWhenOnlyAccessTokenPresent() {
+        // given
         request.addHeader(AuthConstants.X_ACCESS_TOKEN, "token");
 
+        // when & then
         assertBadRequest();
     }
 
     @Test
-    @DisplayName("X-User-Id가 숫자가 아니면 400")
-    void invalidUserId() {
+    @DisplayName("X-User-Id가 숫자가 아니면 BAD_REQUEST로 실패한다")
+    void failsWhenUserIdNotNumeric() {
+        // given
         request.addHeader(AuthConstants.X_USER_ID, "abc");
         request.addHeader(AuthConstants.X_ACCESS_TOKEN, "token");
 
+        // when & then
         assertBadRequest();
     }
 

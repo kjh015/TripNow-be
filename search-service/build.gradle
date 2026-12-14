@@ -2,6 +2,7 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '3.4.5'
     id 'io.spring.dependency-management' version '1.1.7'
+    id 'org.springframework.cloud.contract' version '4.2.1'
 }
 
 group = 'com.traveler'
@@ -40,8 +41,15 @@ dependencies {
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.awaitility:awaitility'
     testCompileOnly 'org.projectlombok:lombok'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    // ArchUnit (모듈 안 계층 규칙, ArchitectureTest)
+    testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
+
+    // Feign 계약 제공자 검증 (Spring Cloud Contract)
+    testImplementation 'org.springframework.cloud:spring-cloud-starter-contract-verifier'
 
     // Testcontainers (@Tag("integration") 테스트, ./gradlew integrationTest)
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'
@@ -77,6 +85,39 @@ dependencyManagement {
     }
 }
 
+// Kafka 메시지 계약 파일(저장소 루트 contracts/kafka)을 테스트 클래스패스 kafka/{토픽}/{event-type}.json으로 읽는다
+sourceSets {
+    test {
+        resources {
+            srcDir rootProject.file('contracts')
+        }
+    }
+}
+
 tasks.named('test') {
     useJUnitPlatform()
+}
+
+// Feign 계약(web-api PostSearchClient)의 제공자 검증: src/test/resources/contracts 계약으로 검증 테스트를 만들어 contractTest(check에 포함)에서 돌린다
+contracts {
+    contractsDslDir = file('src/test/resources/contracts')
+    baseClassForTests = 'com.traveler.search.contract.SearchContractBase'
+}
+
+// 플러그인이 만든 검증 테스트(build/generated-test-sources/contractTest)는 contractTest 소스셋에 들어가 Spotless 대상이 된다. 생성 코드라 포맷 대상에서 뺀다
+spotless {
+    java {
+        targetExclude 'build/**'
+    }
+}
+
+// 계약에서 만든 스텁 jar를 web-api 테스트가 프로젝트 의존으로 받아 Stub Runner(CLASSPATH 모드)로 띄운다
+configurations {
+    contractStubs {
+        canBeConsumed = true
+        canBeResolved = false
+    }
+}
+artifacts {
+    contractStubs tasks.named('verifierStubsJar')
 }

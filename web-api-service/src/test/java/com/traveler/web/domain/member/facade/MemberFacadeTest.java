@@ -41,14 +41,17 @@ class MemberFacadeTest {
 
     @Test
     @DisplayName("탈퇴에 성공하면 리프레시 토큰 쿠키를 즉시 만료시킨다")
-    void withdraw_success_expiresRefreshTokenCookie() {
+    void withdrawExpiresRefreshTokenCookieWhenSuccess() {
+        // given
         Instant deletedAt = Instant.now();
         given(memberClientAdapter.withdraw()).willReturn(new MemberClientResponse.WithdrawDTO(1L, deletedAt));
         given(memberMapper.toResponseWithdrawDTO(any())).willReturn(new MemberResponse.WithdrawDTO(1L, deletedAt));
         MockHttpServletResponse response = new MockHttpServletResponse();
 
+        // when
         MemberResponse.WithdrawDTO result = memberFacade.withdraw(response);
 
+        // then
         assertThat(result.memberId()).isEqualTo(1L);
         assertThat(response.getHeader(HttpHeaders.SET_COOKIE))
                 .startsWith("refreshToken=;")
@@ -57,10 +60,12 @@ class MemberFacadeTest {
 
     @Test
     @DisplayName("탈퇴에 실패하면 인증 쿠키를 건드리지 않는다")
-    void withdraw_failure_keepsCookie() {
+    void withdrawKeepsCookieWhenFails() {
+        // given
         given(memberClientAdapter.withdraw()).willThrow(new IllegalStateException("member-service 호출 실패"));
         MockHttpServletResponse response = new MockHttpServletResponse();
 
+        // when & then
         assertThatThrownBy(() -> memberFacade.withdraw(response)).isInstanceOf(IllegalStateException.class);
         assertThat(response.getHeader(HttpHeaders.SET_COOKIE)).isNull();
     }

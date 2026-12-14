@@ -20,6 +20,7 @@ class InternalHeaderStripFilterTest {
     @Test
     @DisplayName("공개 라우트 요청의 위조 내부 헤더는 다운스트림으로 전달되지 않는다")
     void stripsInternalHeaders() {
+        // given
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/search/posts")
                 .header(AuthConstants.X_USER_ID, "1")
                 .header(AuthConstants.X_USER_ROLES, "ROLE_ADMIN")
@@ -27,12 +28,14 @@ class InternalHeaderStripFilterTest {
                 .header("X-Trace-Id", "abc"));
         AtomicReference<HttpHeaders> downstream = new AtomicReference<>();
 
+        // when
         filter.filter(exchange, ex -> {
                     downstream.set(ex.getRequest().getHeaders());
                     return Mono.empty();
                 })
                 .block();
 
+        // then
         assertThat(downstream.get())
                 .doesNotContainKeys(AuthConstants.X_USER_ID, AuthConstants.X_USER_ROLES, AuthConstants.X_ACCESS_TOKEN)
                 .containsEntry("X-Trace-Id", List.of("abc"));
@@ -41,6 +44,7 @@ class InternalHeaderStripFilterTest {
     @Test
     @DisplayName("라우트 필터보다 먼저 실행된다")
     void runsBeforeRouteFilters() {
+        // when & then
         assertThat(filter.getOrder()).isEqualTo(GatewayFilterOrder.INTERNAL_HEADER_STRIP);
     }
 }

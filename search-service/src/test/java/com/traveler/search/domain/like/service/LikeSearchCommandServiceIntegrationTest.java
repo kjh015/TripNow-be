@@ -42,6 +42,7 @@ class LikeSearchCommandServiceIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("묶음 삭제는 지정한 문서만 지우고, 없는 문서가 섞여 있거나 두 번 받아도 예외가 없다")
     void removeDocuments() {
+        // given
         long first = nextId();
         long second = nextId();
         long kept = nextId();
@@ -51,9 +52,11 @@ class LikeSearchCommandServiceIntegrationTest extends IntegrationTestSupport {
         LikeSearchMessage.BatchRemovedDTO batch =
                 new LikeSearchMessage.BatchRemovedDTO(10L, List.of(first, second, nextId()));
 
+        // when
         commandService.removeDocuments(batch);
         commandService.removeDocuments(batch);
 
+        // then
         assertThat(likeDocumentRepository.findById(first)).isEmpty();
         assertThat(likeDocumentRepository.findById(second)).isEmpty();
         assertThat(likeDocumentRepository.findById(kept)).isPresent();

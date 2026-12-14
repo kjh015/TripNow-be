@@ -1,6 +1,8 @@
 package com.traveler.search.testsupport.fixture;
 
+import com.traveler.search.domain.post.dto.message.PostSearchMessage;
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** search-service 통합 테스트가 함께 쓰는 데이터. */
@@ -21,5 +23,27 @@ public final class SearchFixture {
     /** 다른 테스트와 겹치지 않는 문서 ID */
     public static long nextId() {
         return IDS.incrementAndGet();
+    }
+
+    /** 회원 1의 FOOD 게시글 생성 메시지. version이 null이면 버전 없는 예전 형식 메시지다 */
+    public static PostSearchMessage.CreatedDTO postCreated(long postId, String title, Long version) {
+        return postCreated(postId, 1L, "FOOD", title, version);
+    }
+
+    /** 게시글 생성 메시지. 작성자와 카테고리는 조회 조건을 확인하는 테스트에서 바꾼다 */
+    public static PostSearchMessage.CreatedDTO postCreated(
+            long postId, long memberId, String category, String title, Long version) {
+        return new PostSearchMessage.CreatedDTO(
+                postId,
+                memberId,
+                title,
+                "본문",
+                category,
+                "GYEONGGI",
+                "황리단길",
+                "경상북도 경주시",
+                READABLE_TIMESTAMP,
+                List.of(new PostSearchMessage.ImageInfo("posts/" + memberId + "/a.png", 0)),
+                version);
     }
 }

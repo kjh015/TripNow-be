@@ -59,6 +59,7 @@ class OutboxRelayTest {
     @Test
     @DisplayName("전송이 성공하면 SENT로 바꾸고, 그 갱신은 프로듀서 전송 스레드가 아닌 상태 갱신 풀에서 돈다")
     void sentUpdateRunsOffProducerThread() throws InterruptedException {
+        // given
         AtomicReference<String> updatedOn = new AtomicReference<>();
         willAnswer(invocation -> {
                     updatedOn.set(Thread.currentThread().getName());
@@ -67,9 +68,11 @@ class OutboxRelayTest {
                 .given(outboxStatusManager)
                 .updateToSent(EVENT_ID);
 
+        // when
         relay();
         completeOnProducerThread(() -> sendFuture.complete(null));
 
+        // then
         verify(outboxStatusManager, timeout(TIMEOUT_MS)).updateToSent(EVENT_ID);
         verify(outboxStatusManager, never()).updateToFailed(anyString());
         assertThat(updatedOn.get()).isEqualTo(STATUS_THREAD);
@@ -78,6 +81,7 @@ class OutboxRelayTest {
     @Test
     @DisplayName("상태 갱신 스레드에 전송을 요청한 스레드의 MDC userId가 옮겨진다 (프로듀서 전송 스레드에는 값이 없다)")
     void statusUpdateCarriesCallerContext() throws InterruptedException {
+        // given
         AtomicReference<String> userIdOnUpdate = new AtomicReference<>();
         willAnswer(invocation -> {
                     userIdOnUpdate.set(MDC.get(MdcKeys.USER_ID));
@@ -86,6 +90,7 @@ class OutboxRelayTest {
                 .given(outboxStatusManager)
                 .updateToSent(EVENT_ID);
 
+        // when
         MDC.put(MdcKeys.USER_ID, "7");
         try {
             relay();
@@ -94,6 +99,7 @@ class OutboxRelayTest {
         }
         completeOnProducerThread(() -> sendFuture.complete(null));
 
+        // then
         verify(outboxStatusManager, timeout(TIMEOUT_MS)).updateToSent(EVENT_ID);
         assertThat(userIdOnUpdate.get()).isEqualTo("7");
     }
@@ -101,9 +107,11 @@ class OutboxRelayTest {
     @Test
     @DisplayName("전송이 실패하면 FAILED로 바꾼다")
     void failedSendMarksFailed() throws InterruptedException {
+        // when
         relay();
         completeOnProducerThread(() -> sendFuture.completeExceptionally(new RuntimeException("broker down")));
 
+        // then
         verify(outboxStatusManager, timeout(TIMEOUT_MS)).updateToFailed(EVENT_ID);
         verify(outboxStatusManager, never()).updateToSent(anyString());
     }

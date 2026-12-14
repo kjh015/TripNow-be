@@ -27,9 +27,11 @@ class PostSearchControllerTest {
     @Test
     @DisplayName("잘못된 cursor는 400 POST400_2로 응답한다")
     void invalidCursor() throws Exception {
+        // given
         given(queryService.getFeed(argThat(dto -> "broken".equals(dto.cursor()))))
                 .willThrow(new SearchServiceException(SearchServiceErrorCode.POST_INVALID_CURSOR));
 
+        // when & then
         mockMvc.perform(get("/v1/search/posts/feed").param("cursor", "broken"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("POST400_2"));
@@ -38,6 +40,7 @@ class PostSearchControllerTest {
     @Test
     @DisplayName("조회 크기가 50을 넘으면 400으로 응답한다")
     void sizeOverLimit() throws Exception {
+        // when & then
         mockMvc.perform(get("/v1/search/posts/feed").param("size", "51")).andExpect(status().isBadRequest());
     }
 }

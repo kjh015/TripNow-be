@@ -68,7 +68,10 @@ class OutboxKafkaIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("게시글을 작성하면 Outbox가 SENT가 되고, postId 키와 event-id 헤더를 단 CREATED 메시지가 발행된다")
     void createPostPublishesCreatedEvent() throws Exception {
+        // given
         long memberId = 7L;
+
+        // when
         Long postId = postService
                 .createPost(
                         memberId,
@@ -77,14 +80,12 @@ class OutboxKafkaIntegrationTest extends IntegrationTestSupport {
                         List.of())
                 .postId();
 
+        // then
         Outbox outbox = await().atMost(TIMEOUT)
                 .until(() -> findOutbox(postId), o -> o != null && o.getStatus() == OutboxStatus.SENT);
-
         ConsumerRecord<String, String> record = pollRecordWithKey(String.valueOf(postId));
-
         assertThat(header(record, KafkaProducer.EVENT_TYPE_HEADER)).isEqualTo("CREATED");
         assertThat(header(record, KafkaProducer.EVENT_ID_HEADER)).isEqualTo(outbox.getEventId());
-
         // search-service PostSearchMessage.CreatedDTO가 읽는 필드
         JsonNode payload = objectMapper.readTree(record.value());
         assertThat(payload.get("postId").asLong()).isEqualTo(postId);
@@ -101,9 +102,11 @@ class OutboxKafkaIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("게시글 작성 요청의 trace가 커밋 후 비동기 발행(outboxTaskExecutor)까지 이어져 같은 traceId의 traceparent 헤더가 실린다")
     void publishedEventCarriesRequestTraceId() {
+        // given
         AtomicReference<String> traceId = new AtomicReference<>();
         AtomicReference<Long> postId = new AtomicReference<>();
 
+        // when
         // 서블릿 요청 observation이 열려 있는 상황. 커밋 후 리스너(@Async)는 이 안에서 작업을 넘긴다
         Observation.createNotStarted("http.server.requests", observationRegistry)
                 .observe(() -> {
@@ -123,8 +126,8 @@ class OutboxKafkaIntegrationTest extends IntegrationTestSupport {
                             .postId());
                 });
 
+        // then
         ConsumerRecord<String, String> record = pollRecordWithKey(String.valueOf(postId.get()));
-
         assertThat(header(record, "traceparent")).matches("00-" + traceId.get() + "-[0-9a-f]{16}-0[01]");
     }
 

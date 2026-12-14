@@ -32,12 +32,15 @@ class OutboxServiceRetryTest {
     @Test
     @DisplayName("재시도 대상은 생성 150초가 지난 INIT, 재시도 시각이 지난 FAILED, 20회 한도로 고른다")
     void retryClaimsWithThresholds() {
+        // given
         given(outboxStatusManager.claimRetryableMessages(any(), anyInt(), any(), any()))
                 .willReturn(List.of());
         Instant before = Instant.now();
 
+        // when
         outboxService.retry();
 
+        // then
         ArgumentCaptor<Instant> initThreshold = ArgumentCaptor.forClass(Instant.class);
         ArgumentCaptor<Instant> now = ArgumentCaptor.forClass(Instant.class);
         verify(outboxStatusManager).claimRetryableMessages(initThreshold.capture(), eq(20), now.capture(), any());

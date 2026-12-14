@@ -41,52 +41,61 @@ class S3ServiceTest {
     @Test
     @DisplayName("객체가 있으면 메타데이터를 돌려준다")
     void returnsMetadata() {
+        // given
         given(s3Client.headObject(any(HeadObjectRequest.class)))
                 .willReturn(HeadObjectResponse.builder().contentLength(2048L).build());
 
+        // when & then
         assertThat(s3Service.headObject(MEMBER_1_KEY).contentLength()).isEqualTo(2048L);
     }
 
     @Test
     @DisplayName("NoSuchKeyException이면 S3_FILE_NOT_FOUND로 바꿔 던진다")
     void noSuchKeyThrowsNotFound() {
+        // given
         given(s3Client.headObject(any(HeadObjectRequest.class)))
                 .willThrow(NoSuchKeyException.builder().statusCode(404).build());
 
+        // when & then
         assertThatThrownBy(() -> s3Service.headObject(MEMBER_1_KEY))
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.S3_FILE_NOT_FOUND);
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.S3_FILE_NOT_FOUND));
     }
 
     @Test
     @DisplayName("본문 없는 404 S3Exception이면 S3_FILE_NOT_FOUND로 바꿔 던진다")
     void notFoundStatusThrowsNotFound() {
+        // given
         given(s3Client.headObject(any(HeadObjectRequest.class)))
                 .willThrow(S3Exception.builder().statusCode(404).build());
 
+        // when & then
         assertThatThrownBy(() -> s3Service.headObject(MEMBER_1_KEY))
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.S3_FILE_NOT_FOUND);
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.S3_FILE_NOT_FOUND));
     }
 
     @Test
     @DisplayName("404가 아닌 S3 오류는 그대로 전파한다")
     void otherErrorsPropagate() {
+        // given
         given(s3Client.headObject(any(HeadObjectRequest.class)))
                 .willThrow(S3Exception.builder().statusCode(403).build());
 
+        // when & then
         assertThatThrownBy(() -> s3Service.headObject(MEMBER_1_KEY)).isInstanceOf(S3Exception.class);
     }
 
     @Test
     @DisplayName("복사는 같은 버킷 안에서 한다")
     void copiesWithinBucket() {
+        // given
         ReflectionTestUtils.setField(s3Service, "bucket", "bucket");
 
+        // when
         s3Service.copyObject(MEMBER_1_TEMP_KEY, MEMBER_1_KEY);
 
+        // then
         ArgumentCaptor<CopyObjectRequest> request = ArgumentCaptor.forClass(CopyObjectRequest.class);
         verify(s3Client).copyObject(request.capture());
         assertThat(request.getValue().sourceBucket()).isEqualTo("bucket");

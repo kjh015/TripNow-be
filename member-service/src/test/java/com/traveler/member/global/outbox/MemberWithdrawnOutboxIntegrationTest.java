@@ -6,7 +6,6 @@ import static org.awaitility.Awaitility.await;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.traveler.member.domain.auth.support.JwtTokenProvider;
-import com.traveler.member.domain.member.entity.Member;
 import com.traveler.member.domain.member.enums.RoleType;
 import com.traveler.member.domain.member.repository.MemberRepository;
 import com.traveler.member.domain.member.service.command.AdminMemberCommandService;
@@ -15,6 +14,7 @@ import com.traveler.member.global.outbox.entity.Outbox;
 import com.traveler.member.global.outbox.enums.OutboxStatus;
 import com.traveler.member.global.outbox.repository.OutboxRepository;
 import com.traveler.member.testsupport.IntegrationTestSupport;
+import com.traveler.member.testsupport.fixture.MemberFixture;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -68,21 +68,22 @@ class MemberWithdrawnOutboxIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("본인 탈퇴하면 memberId 키와 event-id 헤더를 단 WITHDRAWN(USER) 메시지가 발행되고 Outbox가 SENT가 된다")
     void withdrawPublishesWithdrawnEvent() throws Exception {
+        // given
         Long memberId = saveMember("withdraw-user");
 
+        // when
         memberCommandService.withdraw(
                 memberId, jwtTokenProvider.createAccessToken(memberId, List.of(RoleType.ROLE_USER)));
 
+        // then
         Outbox outbox = await().atMost(TIMEOUT)
                 .until(() -> findOutbox(memberId), o -> o != null && o.getStatus() == OutboxStatus.SENT);
         assertThat(outbox.getTopic()).isEqualTo(topic);
         assertThat(outbox.getAggregateType()).isEqualTo("MEMBER");
         assertThat(outbox.getEventType()).isEqualTo("WITHDRAWN");
-
         ConsumerRecord<String, String> record = pollRecordWithKey(String.valueOf(memberId));
         assertThat(header(record, "event-type")).isEqualTo("WITHDRAWN");
         assertThat(header(record, "event-id")).isEqualTo(outbox.getEventId());
-
         JsonNode payload = objectMapper.readTree(record.value());
         assertThat(payload.get("memberId").asLong()).isEqualTo(memberId);
         assertThat(payload.get("reason").asText()).isEqualTo("USER");
@@ -92,10 +93,13 @@ class MemberWithdrawnOutboxIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("관리자가 강제 탈퇴하면 reason이 ADMIN인 Outbox 행이 생긴다")
     void adminDeletePublishesWithdrawnEvent() throws Exception {
+        // given
         Long memberId = saveMember("withdraw-admin");
 
+        // when
         adminMemberCommandService.deleteMember(memberId);
 
+        // then
         Outbox outbox = await().atMost(TIMEOUT).until(() -> findOutbox(memberId), Objects::nonNull);
         assertThat(outbox.getTopic()).isEqualTo(topic);
         assertThat(objectMapper.readTree(outbox.getPayload()).get("reason").asText())
@@ -103,12 +107,7 @@ class MemberWithdrawnOutboxIntegrationTest extends IntegrationTestSupport {
     }
 
     private Long saveMember(String loginId) {
-        return memberRepository
-                .save(Member.builder()
-                        .loginId(loginId + "-" + UUID.randomUUID().toString().substring(0, 8))
-                        .nickname("탈퇴자")
-                        .build())
-                .getId();
+        return memberRepository.save(MemberFixture.withdrawingMember(loginId)).getId();
     }
 
     private Outbox findOutbox(Long memberId) {

@@ -35,7 +35,11 @@ import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
-/** S3 API 호환 서버(LocalStack)로 발급 → 업로드 → 확정 흐름을 확인한다. 권한과 응답 시간은 AWS와 다를 수 있어 여기서 검증하지 않는다. */
+/**
+ * S3 API 호환 서버(LocalStack)로 발급 → 업로드 → 확정 흐름을 확인한다. 권한과 응답 시간은 AWS와 다를 수 있어 여기서 검증하지 않는다.
+ *
+ * <p>LocalStack 컨테이너는 IntegrationTestSupport의 Spring 컨텍스트(MySQL·Redis·Kafka)와 무관하게 S3Service만 직접 만들어 쓰므로, 지원 클래스를 상속하지 않고 태그를 직접 단다.
+ */
 @Tag("integration")
 class PostImageS3IntegrationTest {
 
@@ -96,12 +100,15 @@ class PostImageS3IntegrationTest {
     @Test
     @DisplayName("Pre-signed URL로 올린 파일을 확정하면 posts/에 같은 내용과 Content-Type으로 복사되고 temp/ 원본은 남는다")
     void confirmsUploadedFile() throws Exception {
+        // given
         byte[] content = {1, 2, 3, 4};
         String tempKey = upload(content);
 
+        // when
         String postKey =
                 postImageService.confirmUploads(MEMBER_ID, List.of(tempKey)).getFirst();
 
+        // then
         assertThat(postKey).startsWith("posts/1/").endsWith("." + IMAGE_TYPE.getExtension());
         ResponseBytes<GetObjectResponse> copied = read(postKey);
         assertThat(copied.asByteArray()).isEqualTo(content);
@@ -112,13 +119,16 @@ class PostImageS3IntegrationTest {
     @Test
     @DisplayName("10장을 병렬로 확정해도 요청 순서대로 키를 돌려주고 내용이 섞이지 않는다")
     void confirmsTenFilesInParallelKeepingOrder() throws Exception {
+        // given
         List<String> tempKeys = new ArrayList<>();
         for (byte i = 0; i < 10; i++) {
             tempKeys.add(upload(new byte[] {i}));
         }
 
+        // when
         List<String> postKeys = postImageService.confirmUploads(MEMBER_ID, tempKeys);
 
+        // then
         assertThat(postKeys).hasSize(10).doesNotHaveDuplicates();
         for (byte i = 0; i < 10; i++) {
             assertThat(read(postKeys.get(i)).asByteArray()).containsExactly(i);
@@ -128,15 +138,18 @@ class PostImageS3IntegrationTest {
     @Test
     @DisplayName("같은 임시 키를 두 번 확정해도 보관 객체를 공유하지 않아, 한쪽을 지워도 다른 쪽이 남는다")
     void sameTempKeyDoesNotShareObject() throws Exception {
+        // given
         byte[] content = {5, 6};
         String tempKey = upload(content);
 
+        // when
         String first =
                 postImageService.confirmUploads(MEMBER_ID, List.of(tempKey)).getFirst();
         String second =
                 postImageService.confirmUploads(MEMBER_ID, List.of(tempKey)).getFirst();
         postImageService.deleteCopies(List.of(second));
 
+        // then
         assertThat(first).isNotEqualTo(second);
         assertThat(read(first).asByteArray()).isEqualTo(content);
         assertThatThrownBy(() -> read(second)).isInstanceOf(NoSuchKeyException.class);
@@ -145,24 +158,25 @@ class PostImageS3IntegrationTest {
     @Test
     @DisplayName("올리지 않은 키는 S3_FILE_NOT_FOUND로 거부된다")
     void rejectsNotUploadedKey() {
+        // given
         String tempKey = PostImageKey.create(MEMBER_ID, IMAGE_TYPE);
 
+        // when & then
         assertThatThrownBy(() -> postImageService.confirmUploads(MEMBER_ID, List.of(tempKey)))
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.S3_FILE_NOT_FOUND);
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.S3_FILE_NOT_FOUND));
     }
 
     @Test
-    @DisplayName("10MB를 넘는 파일은 temp/ 원본을 지우고 거부된다")
+    @DisplayName("10MB를 넘는 파일은 temp/ 원본을 지우고 S3_FILE_TOO_LARGE로 실패한다")
     void deletesOversizedUpload() throws Exception {
+        // given
         String tempKey = upload(new byte[(int) S3Service.MAX_FILE_SIZE + 1]);
 
+        // when & then
         assertThatThrownBy(() -> postImageService.confirmUploads(MEMBER_ID, List.of(tempKey)))
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.S3_FILE_TOO_LARGE);
-
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.S3_FILE_TOO_LARGE));
         assertThatThrownBy(() -> read(tempKey)).isInstanceOf(NoSuchKeyException.class);
     }
 

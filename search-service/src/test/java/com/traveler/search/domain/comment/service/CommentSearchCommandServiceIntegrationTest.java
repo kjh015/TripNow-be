@@ -27,14 +27,17 @@ class CommentSearchCommandServiceIntegrationTest extends IntegrationTestSupport 
     @Test
     @DisplayName("생성 메시지를 두 번 받아도 문서는 하나이고, 부분 갱신은 바뀐 필드만 반영한다")
     void createTwiceThenUpdate() {
+        // given
         long commentId = nextId();
         CommentSearchMessage.CreatedDTO created =
                 new CommentSearchMessage.CreatedDTO(commentId, 10L, 1L, "처음 댓글", 5, READABLE_TIMESTAMP);
 
+        // when
         commandService.createDocument(created);
         commandService.createDocument(created);
         commandService.updateDocument(new CommentSearchMessage.UpdatedDTO(commentId, null, 3, READABLE_TIMESTAMP));
 
+        // then
         CommentDocument doc = commentDocumentRepository.findById(commentId).orElseThrow();
         assertThat(doc.getContent()).isEqualTo("처음 댓글");
         assertThat(doc.getStar()).isEqualTo(3);
@@ -43,13 +46,14 @@ class CommentSearchCommandServiceIntegrationTest extends IntegrationTestSupport 
     @Test
     @DisplayName("삭제 후 도착한 갱신 이벤트는 404로 실패하고, 삭제를 두 번 받아도 예외가 없다")
     void updateAfterDelete() {
+        // given
         long commentId = nextId();
         commandService.createDocument(
                 new CommentSearchMessage.CreatedDTO(commentId, 10L, 1L, "댓글", 4, READABLE_TIMESTAMP));
-
         commandService.deleteDocument(new CommentSearchMessage.DeletedDTO(commentId));
         commandService.deleteDocument(new CommentSearchMessage.DeletedDTO(commentId));
 
+        // when & then
         assertThatThrownBy(() -> commandService.updateDocument(
                         new CommentSearchMessage.UpdatedDTO(commentId, "늦은 수정", 1, READABLE_TIMESTAMP)))
                 .satisfies(ex -> {
@@ -63,6 +67,7 @@ class CommentSearchCommandServiceIntegrationTest extends IntegrationTestSupport 
     @Test
     @DisplayName("묶음 삭제는 지정한 문서만 지우고, 없는 문서가 섞여 있거나 두 번 받아도 예외가 없다")
     void deleteDocuments() {
+        // given
         long first = nextId();
         long second = nextId();
         long kept = nextId();
@@ -73,9 +78,11 @@ class CommentSearchCommandServiceIntegrationTest extends IntegrationTestSupport 
         CommentSearchMessage.BatchDeletedDTO batch =
                 new CommentSearchMessage.BatchDeletedDTO(10L, List.of(first, second, nextId()));
 
+        // when
         commandService.deleteDocuments(batch);
         commandService.deleteDocuments(batch);
 
+        // then
         assertThat(commentDocumentRepository.findById(first)).isEmpty();
         assertThat(commentDocumentRepository.findById(second)).isEmpty();
         assertThat(commentDocumentRepository.findById(kept)).isPresent();

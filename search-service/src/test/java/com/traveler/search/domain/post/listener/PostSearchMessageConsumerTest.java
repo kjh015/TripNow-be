@@ -45,6 +45,7 @@ class PostSearchMessageConsumerTest {
     @Test
     @DisplayName("CREATED는 게시글 생성 메시지로 변환해 문서를 만들고 커밋한다")
     void created() {
+        // given
         String payload =
                 """
                 {"postId":10,"memberId":1,"title":"경주 여행","content":"본문","category":"FOOD","region":"GYEONGGI",
@@ -52,8 +53,10 @@ class PostSearchMessageConsumerTest {
                  "images":[{"imageKey":"posts/1/a.png","sortOrder":0}]}
                 """;
 
+        // when
         consumer.consume(payload, "CREATED", "10", "event-1", ack);
 
+        // then
         ArgumentCaptor<PostSearchMessage.CreatedDTO> captor =
                 ArgumentCaptor.forClass(PostSearchMessage.CreatedDTO.class);
         verify(commandService).createDocument(captor.capture());
@@ -67,6 +70,7 @@ class PostSearchMessageConsumerTest {
     @Test
     @DisplayName("post-service가 보낸 버전 있는 CREATED·UPDATED·DELETED의 버전과 시각을 읽는다")
     void versionedMessages() {
+        // when
         consumer.consume(
                 """
                 {"postId":10,"memberId":1,"title":"t","content":"c","category":"FOOD","region":"SEOUL",
@@ -93,6 +97,7 @@ class PostSearchMessageConsumerTest {
                 "event-v3",
                 ack);
 
+        // then
         ArgumentCaptor<PostSearchMessage.CreatedDTO> created =
                 ArgumentCaptor.forClass(PostSearchMessage.CreatedDTO.class);
         verify(commandService).createDocument(created.capture());
@@ -111,8 +116,10 @@ class PostSearchMessageConsumerTest {
     @Test
     @DisplayName("UPDATED는 부분 갱신으로 처리한다")
     void updated() {
+        // when
         consumer.consume("{\"postId\":10,\"title\":\"새 제목\"}", "UPDATED", "10", "event-2", ack);
 
+        // then
         verify(commandService)
                 .updateDocument(new PostSearchMessage.UpdatedDTO(
                         10L, null, "새 제목", null, null, null, null, null, null, null, null, null));
@@ -122,8 +129,10 @@ class PostSearchMessageConsumerTest {
     @Test
     @DisplayName("DELETED는 문서를 삭제한다")
     void deleted() {
+        // when
         consumer.consume("{\"postId\":10}", "DELETED", "10", "event-3", ack);
 
+        // then
         verify(commandService).deleteDocument(new PostSearchMessage.DeletedDTO(10L, null, null));
         verify(ack).acknowledge();
     }
@@ -131,6 +140,7 @@ class PostSearchMessageConsumerTest {
     @Test
     @DisplayName("STAT_UPDATED는 통계 갱신으로 처리한다")
     void statUpdated() {
+        // when
         consumer.consume(
                 "{\"postId\":10,\"starAvg\":4.5,\"commentCount\":2,\"likeCount\":3,\"viewCount\":100,\"syncedAt\":1000}",
                 "STAT_UPDATED",
@@ -138,6 +148,7 @@ class PostSearchMessageConsumerTest {
                 "event-4",
                 ack);
 
+        // then
         verify(commandService).updateStatistics(new PostSearchMessage.StatUpdatedDTO(10L, 4.5, 2L, 3L, 100L, 1_000L));
         verify(ack).acknowledge();
     }
@@ -145,8 +156,10 @@ class PostSearchMessageConsumerTest {
     @Test
     @DisplayName("event-type 헤더가 없으면 처리하지 않고 커밋해 다음 메시지로 넘어간다")
     void missingEventType() {
+        // when
         consumer.consume("{\"postId\":10}", null, "10", "event-5", ack);
 
+        // then
         verifyNoInteractions(commandService);
         verify(ack).acknowledge();
     }
@@ -154,8 +167,10 @@ class PostSearchMessageConsumerTest {
     @Test
     @DisplayName("알 수 없는 이벤트 타입은 처리하지 않고 커밋한다")
     void unknownEventType() {
+        // when
         consumer.consume("{\"postId\":10}", "IMAGE_DELETE", "10", "event-6", ack);
 
+        // then
         verifyNoInteractions(commandService);
         verify(ack).acknowledge();
     }
@@ -163,9 +178,9 @@ class PostSearchMessageConsumerTest {
     @Test
     @DisplayName("JSON 형식이 깨지면 예외를 던지고 커밋하지 않는다 (에러 핸들러가 DLT로 보낸다)")
     void malformedPayload() {
+        // when & then
         assertThatThrownBy(() -> consumer.consume("{not-json", "CREATED", "10", "event-7", ack))
                 .isInstanceOf(JsonProcessingException.class);
-
         verifyNoInteractions(commandService);
         verify(ack, never()).acknowledge();
     }
@@ -173,11 +188,12 @@ class PostSearchMessageConsumerTest {
     @Test
     @DisplayName("문서 처리 중 예외가 나면 커밋하지 않아 재시도 대상이 된다")
     void serviceFailure() {
+        // given
         willThrow(new IllegalStateException("es down")).given(commandService).deleteDocument(any());
 
+        // when & then
         assertThatThrownBy(() -> consumer.consume("{\"postId\":10}", "DELETED", "10", "event-8", ack))
                 .isInstanceOf(IllegalStateException.class);
-
         verify(ack, never()).acknowledge();
     }
 }

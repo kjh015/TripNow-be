@@ -72,11 +72,14 @@ class PostSearchMessageConsumerIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("event-type 헤더가 없는 메시지는 건너뛰고, 같은 파티션의 다음 메시지를 정상 처리한다")
     void missingEventTypeDoesNotBlockPartition() throws Exception {
+        // given
         long postId = nextId();
 
+        // when
         send(postId, null, UUID.randomUUID().toString(), createdPayload(postId, "헤더 없음"));
         send(postId, "CREATED", UUID.randomUUID().toString(), createdPayload(postId, "헤더 있음"));
 
+        // then
         await().atMost(TIMEOUT).untilAsserted(() -> assertThat(postDocumentRepository.findById(postId))
                 .get()
                 .extracting(PostDocument::getTitle)
@@ -86,9 +89,11 @@ class PostSearchMessageConsumerIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("발행 측 trace 안에서 보낸 메시지를 처리하는 컨슈머 로그에 같은 traceId가 찍힌다")
     void consumerLogContinuesProducerTrace(CapturedOutput output) {
+        // given
         long postId = nextId();
         AtomicReference<String> traceId = new AtomicReference<>();
 
+        // when
         // post-service가 게시글 작성 요청 trace 안에서 발행하는 상황. KafkaTemplate이 traceparent 헤더를 싣는다
         Observation.createNotStarted("http.server.requests", observationRegistry)
                 .observe(() -> {
@@ -101,6 +106,7 @@ class PostSearchMessageConsumerIntegrationTest extends IntegrationTestSupport {
                     }
                 });
 
+        // then
         await().atMost(TIMEOUT)
                 .untilAsserted(() -> assertThat(output.getOut().lines()).anySatisfy(line -> assertThat(line)
                         .contains("지원하지 않는 이벤트 타입입니다: TRACE_CHECK")

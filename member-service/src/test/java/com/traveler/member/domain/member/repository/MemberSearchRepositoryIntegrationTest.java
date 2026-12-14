@@ -66,7 +66,8 @@ class MemberSearchRepositoryIntegrationTest extends IntegrationTestSupport {
 
     @Test
     @DisplayName("키워드는 loginId·nickname·email의 접두 일치로 찾는다")
-    void search_keywordMatchesPrefixOfEachField() {
+    void searchMatchesKeywordAsPrefixOfEachField() {
+        // when & then
         assertThat(ids(condition("kdsl_a"))).containsExactly(alice.getId());
         assertThat(ids(condition("kdsl닉"))).containsExactly(bob.getId());
         assertThat(ids(condition("kdsl.carol"))).containsExactly(carol.getId());
@@ -76,7 +77,8 @@ class MemberSearchRepositoryIntegrationTest extends IntegrationTestSupport {
 
     @Test
     @DisplayName("키워드의 LIKE 와일드카드는 글자 그대로 찾는다")
-    void search_escapesLikeWildcards() {
+    void searchEscapesLikeWildcards() {
+        // when & then
         assertThat(ids(condition("kdsl%"))).isEmpty();
         assertThat(ids(condition("kdsl_a"))).containsExactly(alice.getId());
         assertThat(ids(condition("kdsl_lice"))).isEmpty();
@@ -84,16 +86,19 @@ class MemberSearchRepositoryIntegrationTest extends IntegrationTestSupport {
 
     @Test
     @DisplayName("빈 조건은 적용하지 않는다")
-    void search_blankKeywordIsIgnored() {
+    void searchIgnoresBlankKeyword() {
+        // when
         Page<Member> page = memberRepository.search(
                 new AdminMemberRequest.SearchDTO("   ", null, null, null, null, null), PageRequest.of(0, 1000));
 
+        // then
         assertThat(page.getContent()).extracting(Member::getId).contains(alice.getId(), bob.getId(), carol.getId());
     }
 
     @Test
     @DisplayName("가입 경로·권한·탈퇴 여부를 각각 거른다")
-    void search_filtersByEachCondition() {
+    void searchFiltersByEachCondition() {
+        // when & then
         assertThat(ids(new AdminMemberRequest.SearchDTO(PREFIX, Provider.KAKAO, null, null, null, null)))
                 .containsExactly(bob.getId());
         assertThat(ids(new AdminMemberRequest.SearchDTO(PREFIX, null, RoleType.ROLE_ADMIN, null, null, null)))
@@ -106,9 +111,11 @@ class MemberSearchRepositoryIntegrationTest extends IntegrationTestSupport {
 
     @Test
     @DisplayName("가입일 기간에 날짜 범위의 양 끝을 넣어도 조회할 수 있다")
-    void search_joinedDateAtExtremes() {
+    void searchHandlesJoinedDateAtExtremes() {
+        // given
         List<Long> everyone = List.of(alice.getId(), bob.getId(), carol.getId());
 
+        // when & then
         assertThat(ids(new AdminMemberRequest.SearchDTO(PREFIX, null, null, null, null, LocalDate.MAX)))
                 .containsExactlyElementsOf(everyone);
         assertThat(ids(new AdminMemberRequest.SearchDTO(PREFIX, null, null, null, null, LocalDate.MAX.minusDays(1))))
@@ -123,10 +130,12 @@ class MemberSearchRepositoryIntegrationTest extends IntegrationTestSupport {
 
     @Test
     @DisplayName("가입일 기간은 한국 날짜 기준으로 양 끝을 포함한다")
-    void search_joinedDateRangeIsInclusiveInKoreanDate() {
+    void searchIncludesJoinedDateRangeBoundsInKoreanDate() {
+        // given
         LocalDate from = LocalDate.of(2026, 10, 1);
         LocalDate to = LocalDate.of(2026, 10, 31);
 
+        // when & then
         assertThat(ids(new AdminMemberRequest.SearchDTO(PREFIX, null, null, null, from, to)))
                 .containsExactly(alice.getId(), bob.getId());
         assertThat(ids(new AdminMemberRequest.SearchDTO(PREFIX, null, null, null, to.plusDays(1), null)))
@@ -135,7 +144,8 @@ class MemberSearchRepositoryIntegrationTest extends IntegrationTestSupport {
 
     @Test
     @DisplayName("조건을 함께 주면 모두 만족하는 회원만 나온다")
-    void search_combinesConditions() {
+    void searchCombinesConditions() {
+        // when & then
         assertThat(ids(new AdminMemberRequest.SearchDTO(
                         PREFIX, Provider.KAKAO, RoleType.ROLE_USER, false, LocalDate.of(2026, 10, 31), null)))
                 .containsExactly(bob.getId());
@@ -145,12 +155,15 @@ class MemberSearchRepositoryIntegrationTest extends IntegrationTestSupport {
 
     @Test
     @DisplayName("권한이 여러 개여도 회원이 중복되지 않고 전체 건수가 조건과 일치한다")
-    void search_totalMatchesConditionAcrossPages() {
+    void searchTotalMatchesConditionAcrossPages() {
+        // given
         AdminMemberRequest.SearchDTO condition = new AdminMemberRequest.SearchDTO(PREFIX, null, null, null, null, null);
 
+        // when
         Page<Member> first = memberRepository.search(condition, PageRequest.of(0, 2, Sort.by("loginId")));
         Page<Member> last = memberRepository.search(condition, PageRequest.of(1, 2, Sort.by("loginId")));
 
+        // then
         assertThat(first.getContent()).extracting(Member::getId).containsExactly(alice.getId(), bob.getId());
         assertThat(first.getTotalElements()).isEqualTo(3);
         assertThat(first.getTotalPages()).isEqualTo(2);
@@ -160,20 +173,24 @@ class MemberSearchRepositoryIntegrationTest extends IntegrationTestSupport {
 
     @Test
     @DisplayName("허용한 필드로 정렬한다")
-    void search_sortsByAllowedField() {
+    void searchSortsByAllowedField() {
+        // when
         Page<Member> page = memberRepository.search(
                 condition(PREFIX), PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "createdAt")));
 
+        // then
         assertThat(page.getContent())
                 .extracting(Member::getId)
                 .containsExactly(carol.getId(), bob.getId(), alice.getId());
     }
 
     @Test
-    @DisplayName("허용하지 않은 정렬 필드는 예외가 난다")
-    void search_rejectsUnknownSortField() {
+    @DisplayName("허용하지 않은 정렬 필드는 MEMBER_INVALID_SORT로 실패한다")
+    void searchRejectsUnknownSortField() {
+        // given
         Pageable pageable = PageRequest.of(0, 10, Sort.by("password"));
 
+        // when & then
         assertThatThrownBy(() -> memberRepository.search(condition(PREFIX), pageable))
                 .isInstanceOf(MemberServiceException.class)
                 .hasFieldOrPropertyWithValue("code", MemberServiceErrorCode.MEMBER_INVALID_SORT);

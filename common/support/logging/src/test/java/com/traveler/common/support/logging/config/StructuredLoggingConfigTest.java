@@ -62,14 +62,17 @@ class StructuredLoggingConfigTest {
     @Test
     @DisplayName("dev 프로필이면 MDC·key-value·스택 트레이스를 담은 한 줄 ECS JSON으로 출력한다")
     void writesEcsJsonOnDeployProfile(CapturedOutput output) {
+        // given
         context = run("dev");
         MDC.put(MdcKeys.USER_ID, "7");
 
+        // when
         log.atError()
                 .addKeyValue("action", "DELETE_POST")
                 .setCause(new IllegalStateException("boom"))
                 .log("structured-check");
 
+        // then
         String line = lineContaining(output, "structured-check");
         DocumentContext json = JsonPath.parse(line);
         assertThat(json.read("$['service.name']", String.class)).isEqualTo("test-service");
@@ -84,16 +87,18 @@ class StructuredLoggingConfigTest {
     @Test
     @DisplayName("local 프로필이면 콘솔은 사람이 읽는 형식을 유지하고, 파일에는 한 줄 ECS JSON으로 쓴다")
     void keepsPlainConsoleAndWritesEcsFileOnLocalProfile(CapturedOutput output) throws IOException {
+        // given
         // 사용자 홈의 로그 폴더에 쓰지 않는다(로컬 Fluentd가 수집한다). 테스트에서는 build 아래로 바꾼다.
         Path logFile = Path.of("build", "test-logs", "structured-logging-" + System.nanoTime() + ".log");
         context = run("local", "--logging.file.name=" + logFile);
         MDC.put(MdcKeys.USER_ID, "7");
 
+        // when
         log.info("plain-check");
 
+        // then
         String consoleLine = lineContaining(output.getOut(), "plain-check");
         assertThat(consoleLine).doesNotStartWith("{").contains("[userId:7]");
-
         DocumentContext json = JsonPath.parse(lineContaining(Files.readString(logFile), "plain-check"));
         assertThat(json.read("$['service.name']", String.class)).isEqualTo("test-service");
         assertThat(json.read("$['service.environment']", String.class)).isEqualTo("local");

@@ -22,16 +22,20 @@ class RateLimitRouteValidatorTest {
     @Test
     @DisplayName("라우트가 있는 정책을 쓰면 통과한다")
     void passesWhenPolicyExists() {
+        // given
         RateLimitRouteValidator validator = validatorOf("RateLimitFilter=write");
 
+        // when & then
         assertThatCode(validator::afterPropertiesSet).doesNotThrowAnyException();
     }
 
     @Test
     @DisplayName("없는 정책 이름이면 라우트와 값을 알려 주며 기동을 실패시킨다")
     void failsWhenPolicyIsUnknown() {
+        // given
         RateLimitRouteValidator validator = validatorOf("RateLimitFilter=wirte");
 
+        // when & then
         assertThatThrownBy(validator::afterPropertiesSet)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("test-route")
@@ -41,8 +45,10 @@ class RateLimitRouteValidatorTest {
     @Test
     @DisplayName("정책 이름 없이 필터만 쓰면 기동을 실패시킨다")
     void failsWhenPolicyIsMissing() {
+        // given
         RateLimitRouteValidator validator = validatorOf("RateLimitFilter");
 
+        // when & then
         assertThatThrownBy(validator::afterPropertiesSet)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("test-route");
@@ -51,16 +57,20 @@ class RateLimitRouteValidatorTest {
     @Test
     @DisplayName("name/args 형식으로 policy 키에 있는 정책을 쓰면 통과한다")
     void passesWithNamedPolicyArg() {
+        // given
         RateLimitRouteValidator validator = validatorOf(namedFilter("policy", "write"));
 
+        // when & then
         assertThatCode(validator::afterPropertiesSet).doesNotThrowAnyException();
     }
 
     @Test
     @DisplayName("name/args 형식에서 키를 잘못 쓰면 값이 있는 정책이어도 기동을 실패시킨다")
     void failsWhenPolicyArgKeyIsWrong() {
+        // given
         RateLimitRouteValidator validator = validatorOf(namedFilter("polciy", "write"));
 
+        // when & then
         assertThatThrownBy(validator::afterPropertiesSet)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("test-route")
@@ -70,8 +80,10 @@ class RateLimitRouteValidatorTest {
     @Test
     @DisplayName("다른 필터의 인자는 검사하지 않는다")
     void ignoresOtherFilters() {
+        // given
         RateLimitRouteValidator validator = validatorOf("StripPrefix=1");
 
+        // when & then
         assertThatCode(validator::afterPropertiesSet).doesNotThrowAnyException();
     }
 

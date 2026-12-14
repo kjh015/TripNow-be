@@ -44,11 +44,14 @@ class PostFacadeTest {
     @Test
     @DisplayName("작성 응답에 저장된 게시글 전체·버전·작성자 닉네임과 새 글의 통계(0)를 담는다")
     void createIncludesNicknameAndStats() {
+        // given
         given(postClientAdapter.createPost(any())).willReturn(created());
         given(memberClientAdapter.getMyNickname()).willReturn("여행자");
 
+        // when
         PostResponse.CreateDTO response = facade.createPost(createRequest());
 
+        // then
         assertThat(response.postId()).isEqualTo(101L);
         assertThat(response.memberNickname()).isEqualTo("여행자");
         assertThat(response.title()).isEqualTo("제목");
@@ -65,11 +68,14 @@ class PostFacadeTest {
     @Test
     @DisplayName("작성 뒤 닉네임 조회가 예외를 던져도 응답은 성공이고 닉네임만 null이다")
     void createSucceedsWhenNicknameFails() {
+        // given
         given(postClientAdapter.createPost(any())).willReturn(created());
         given(memberClientAdapter.getMyNickname()).willThrow(new IllegalStateException("member-service 4xx"));
 
+        // when
         PostResponse.CreateDTO response = facade.createPost(createRequest());
 
+        // then
         assertThat(response.postId()).isEqualTo(101L);
         assertThat(response.memberNickname()).isNull();
         assertThat(response.version()).isZero();
@@ -78,12 +84,15 @@ class PostFacadeTest {
     @Test
     @DisplayName("수정 응답에 저장된 게시글 전체·버전·작성자 닉네임을 담고, 닉네임 조회 실패는 null로 둔다")
     void updateIncludesNickname() {
+        // given
         given(postClientAdapter.updatePost(eq(101L), any())).willReturn(updated());
         given(memberClientAdapter.getMyNickname()).willReturn("여행자").willThrow(new RuntimeException("down"));
 
+        // when
         PostResponse.UpdateDTO first = facade.updatePost(101L, updateRequest());
         PostResponse.UpdateDTO second = facade.updatePost(101L, updateRequest());
 
+        // then
         assertThat(first.memberNickname()).isEqualTo("여행자");
         assertThat(first.title()).isEqualTo("새 제목");
         assertThat(first.updatedAt()).isEqualTo(UPDATED_AT);
@@ -95,10 +104,13 @@ class PostFacadeTest {
     @Test
     @DisplayName("삭제 응답에 삭제 시각과 버전을 담는다")
     void deleteIncludesVersion() {
+        // given
         given(postClientAdapter.deletePost(101L)).willReturn(new PostClientResponse.DeleteDTO(101L, UPDATED_AT, 2L));
 
+        // when
         PostResponse.DeleteDTO response = facade.deletePost(101L);
 
+        // then
         assertThat(response).isEqualTo(new PostResponse.DeleteDTO(101L, UPDATED_AT, 2L));
     }
 

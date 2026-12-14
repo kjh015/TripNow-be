@@ -37,22 +37,27 @@ class AdminMemberClientAdapterTest {
 
     @Test
     @DisplayName("관리자 회원 삭제가 성공하면 그 회원의 닉네임 캐시 항목을 지운다")
-    void deleteMember_evictsNickname() {
+    void deleteMemberEvictsNickname() {
+        // given
         given(adminMemberClient.deleteMember(1L))
                 .willReturn(ApiResponse.onSuccess(
                         SuccessCode.OK, new AdminMemberClientResponse.DeleteDTO(1L, Instant.now())));
 
+        // when
         adminMemberClientAdapter.deleteMember(1L);
 
+        // then
         assertThat(memberNicknameCache.get(1L)).isNull();
     }
 
     @Test
     @DisplayName("관리자 회원 삭제가 실패하면 닉네임 캐시 항목을 그대로 둔다")
-    void deleteMember_failure_keepsNickname() {
+    void deleteMemberKeepsNicknameWhenFails() {
+        // given
         WebApiServiceException exception = new WebApiServiceException(ServiceErrorCode.of(404, null, null));
         given(adminMemberClient.deleteMember(1L)).willThrow(exception);
 
+        // when & then
         assertThatThrownBy(() -> adminMemberClientAdapter.deleteMember(1L)).isSameAs(exception);
         assertThat(memberNicknameCache.get(1L)).isEqualTo("여행자");
     }

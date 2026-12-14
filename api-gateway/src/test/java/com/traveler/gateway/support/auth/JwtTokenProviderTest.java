@@ -34,38 +34,46 @@ class JwtTokenProviderTest {
     @Test
     @DisplayName("JWK Set의 두 키로 각각 서명한 토큰이 모두 검증된다")
     void verifiesTokensSignedByEachKeyInSet() {
+        // given
         JwtTokenProvider provider = new JwtTokenProvider(JWK_SET);
 
+        // when
         Claims oldClaims = provider.validateToken(token(OLD_KEY, "v1")).block();
         Claims newClaims = provider.validateToken(token(NEW_KEY, "v2")).block();
 
+        // then
         assertThat(oldClaims.getSubject()).isEqualTo("42");
         assertThat(newClaims.getSubject()).isEqualTo("42");
     }
 
     @Test
-    @DisplayName("Set에 없는 kid는 검증에 실패한다")
+    @DisplayName("Set에 없는 kid는 SIGNATURE_INVALID_JWT로 검증에 실패한다")
     void rejectsUnknownKid() {
+        // given
         JwtTokenProvider provider = new JwtTokenProvider(JWK_SET);
 
+        // when & then
         assertSignatureInvalid(provider, token(UNTRUSTED_KEY, "v3"));
     }
 
     @Test
     @DisplayName("예상한 JWT 예외(서명 오류 등)는 에러 코드로만 처리하고 따로 WARN을 남기지 않는다")
     void expectedJwtErrorIsNotLogged(CapturedOutput output) {
+        // given
         JwtTokenProvider provider = new JwtTokenProvider(JWK_SET);
 
+        // when & then
         assertSignatureInvalid(provider, token(UNTRUSTED_KEY, "v3"));
-
         assertThat(output).doesNotContain("Unexpected JWT validation error");
     }
 
     @Test
     @DisplayName("예상하지 못한 예외는 INVALID_TOKEN_TYPE으로 응답하고 원래 예외를 WARN으로 남긴다")
     void unexpectedErrorIsLoggedWithCause(CapturedOutput output) {
+        // given
         JwtTokenProvider provider = new JwtTokenProvider(JWK_SET);
 
+        // when & then
         // "Bearer " 뒤가 비어 있으면 파서가 IllegalArgumentException을 던진다
         assertThatThrownBy(() -> provider.validateToken("").block())
                 .isInstanceOfSatisfying(ApiGatewayNoStackException.class, e -> assertThat(e.getCode())
@@ -79,51 +87,62 @@ class JwtTokenProviderTest {
     @Test
     @DisplayName("kid가 없는 토큰은 검증에 실패한다")
     void rejectsMissingKid() {
+        // given
         JwtTokenProvider provider = new JwtTokenProvider(JWK_SET);
 
+        // when & then
         assertSignatureInvalid(provider, token(OLD_KEY, null));
     }
 
     @Test
     @DisplayName("kid는 맞지만 다른 키로 서명한 토큰은 검증에 실패한다")
     void rejectsKidSignedByAnotherKey() {
+        // given
         JwtTokenProvider provider = new JwtTokenProvider(JWK_SET);
 
+        // when & then
         assertSignatureInvalid(provider, token(NEW_KEY, "v1"));
     }
 
     @Test
     @DisplayName("공개 JWK 설정이 없으면 기동에 실패한다")
     void requiresPublicKeyConfig() {
+        // when & then
         assertThatThrownBy(() -> new JwtTokenProvider("")).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
     @DisplayName("kid가 없는 공개 JWK는 기동에 실패한다")
     void requiresKidOnEveryKey() {
+        // given
         String withoutKid =
                 Jwks.json(Jwks.builder().key((ECPublicKey) OLD_KEY.getPublic()).build());
 
+        // when & then
         assertThatThrownBy(() -> new JwtTokenProvider(jwkSet(withoutKid))).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
     @DisplayName("kid가 중복되면 기동에 실패한다")
     void rejectsDuplicateKid() {
+        // given
         String duplicated = jwkSet(publicJwk(OLD_KEY, "v1"), publicJwk(NEW_KEY, "v1"));
 
+        // when & then
         assertThatThrownBy(() -> new JwtTokenProvider(duplicated)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
     @DisplayName("개인키가 포함된 JWK Set은 기동에 실패한다")
     void rejectsPrivateJwk() {
+        // given
         String privateJwk = Jwks.UNSAFE_JSON(Jwks.builder()
                 .key((ECPrivateKey) OLD_KEY.getPrivate())
                 .publicKey((ECPublicKey) OLD_KEY.getPublic())
                 .id("v1")
                 .build());
 
+        // when & then
         assertThatThrownBy(() -> new JwtTokenProvider(jwkSet(privateJwk))).isInstanceOf(IllegalStateException.class);
     }
 

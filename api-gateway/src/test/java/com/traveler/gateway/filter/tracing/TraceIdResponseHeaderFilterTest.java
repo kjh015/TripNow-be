@@ -20,10 +20,12 @@ class TraceIdResponseHeaderFilterTest {
     @Test
     @DisplayName("서버 observation의 traceId를 X-Trace-Id 응답 헤더에 넣고, 라우트 필터가 에러로 끝내도 남는다")
     void setsTraceIdHeaderFromServerObservation() {
+        // given
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/posts/3"));
         Span span = tracer.nextSpan().start();
         putServerObservation(exchange, span);
 
+        // when
         filter.filter(exchange, ex -> {
                     // JwtAuthenticationFilter가 인증 실패로 응답을 끝낸 상황
                     ex.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
@@ -31,6 +33,7 @@ class TraceIdResponseHeaderFilterTest {
                 })
                 .block();
 
+        // then
         assertThat(exchange.getResponse().getHeaders().getFirst(TraceIdResponseHeaderFilter.TRACE_ID_HEADER))
                 .isEqualTo(span.context().traceId());
     }
@@ -38,10 +41,13 @@ class TraceIdResponseHeaderFilterTest {
     @Test
     @DisplayName("서버 observation이 없으면 헤더를 넣지 않고 요청을 그대로 넘긴다")
     void skipsHeaderWithoutServerObservation() {
+        // given
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/posts/3"));
 
+        // when
         filter.filter(exchange, ex -> ex.getResponse().setComplete()).block();
 
+        // then
         assertThat(exchange.getResponse().getHeaders()).doesNotContainKey(TraceIdResponseHeaderFilter.TRACE_ID_HEADER);
     }
 

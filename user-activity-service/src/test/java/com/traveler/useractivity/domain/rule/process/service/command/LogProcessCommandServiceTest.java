@@ -60,6 +60,7 @@ class LogProcessCommandServiceTest {
     @Test
     @DisplayName("프로세스를 삭제하면 하위 규칙도 함께 소프트 삭제하고 규칙 캐시를 비운다")
     void deleteLogProcessSoftDeletesChildRules() {
+        // given
         LogProcess logProcess = LogProcess.builder().name("process").build();
         FormatRule formatRule =
                 FormatRule.builder().logProcess(logProcess).isActive(true).build();
@@ -67,19 +68,19 @@ class LogProcessCommandServiceTest {
                 FilterRule.builder().logProcess(logProcess).isActive(true).build();
         DedupRule dedupRule =
                 DedupRule.builder().logProcess(logProcess).isActive(true).build();
-
         given(logProcessRepository.findById(LOG_PROCESS_ID)).willReturn(Optional.of(logProcess));
         given(formatRuleRepository.findAllByLogProcessId(LOG_PROCESS_ID)).willReturn(List.of(formatRule));
         given(filterRuleRepository.findAllByLogProcessId(LOG_PROCESS_ID)).willReturn(List.of(filterRule));
         given(dedupRuleRepository.findAllByLogProcessId(LOG_PROCESS_ID)).willReturn(List.of(dedupRule));
 
+        // when
         logProcessCommandService.deleteLogProcess(LOG_PROCESS_ID);
 
+        // then
         assertThat(logProcess.isDeleted()).isTrue();
         assertThat(formatRule.isDeleted()).isTrue();
         assertThat(filterRule.isDeleted()).isTrue();
         assertThat(dedupRule.isDeleted()).isTrue();
-
         verify(eventPublisher).publishEvent(new LogProcessEvent.EvictByCode());
         verify(eventPublisher).publishEvent(new FormatRuleEvent.Evict(LOG_PROCESS_ID));
         verify(eventPublisher).publishEvent(new FilterRuleEvent.Evict(LOG_PROCESS_ID));

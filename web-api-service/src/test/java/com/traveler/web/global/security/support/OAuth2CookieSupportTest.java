@@ -21,7 +21,8 @@ class OAuth2CookieSupportTest {
 
     @Test
     @DisplayName("OAuth2AuthorizationRequest를 쿠키 값으로 직렬화한 뒤 역직렬화하면 원래 요청이 복원된다")
-    void serializeAndDeserialize_roundTrip_restoresAuthorizationRequest() {
+    void serializeAndDeserializeRestoresAuthorizationRequest() {
+        // given
         OAuth2AuthorizationRequest original = OAuth2AuthorizationRequest.authorizationCode()
                 .authorizationUri("https://kauth.kakao.com/oauth/authorize")
                 .clientId("kakao-client-id")
@@ -32,9 +33,11 @@ class OAuth2CookieSupportTest {
                 .attributes(Map.of(OAuth2ParameterNames.REGISTRATION_ID, "kakao"))
                 .build();
 
+        // when
         Cookie cookie = new Cookie("oauth2_auth_request", cookieSupport.serialize(original));
         OAuth2AuthorizationRequest restored = cookieSupport.deserialize(cookie, OAuth2AuthorizationRequest.class);
 
+        // then
         assertThat(restored.getAuthorizationUri()).isEqualTo(original.getAuthorizationUri());
         assertThat(restored.getGrantType()).isEqualTo(original.getGrantType());
         assertThat(restored.getResponseType()).isEqualTo(OAuth2AuthorizationResponseType.CODE);
@@ -50,7 +53,8 @@ class OAuth2CookieSupportTest {
 
     @Test
     @DisplayName("쿠키 전용 Jackson 모듈 등록이 주입받은 전역 ObjectMapper에 영향을 주지 않는다")
-    void constructor_doesNotModifyInjectedObjectMapper() {
+    void constructorDoesNotModifyInjectedObjectMapper() {
+        // when & then
         assertThat(objectMapper.getRegisteredModuleIds())
                 .noneMatch(id -> id.toString().contains("security"));
     }

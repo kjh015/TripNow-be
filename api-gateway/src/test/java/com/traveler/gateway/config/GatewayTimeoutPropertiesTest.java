@@ -24,10 +24,12 @@ class GatewayTimeoutPropertiesTest {
     @ValueSource(strings = {"default", "local", "dev", "prod"})
     @DisplayName("모든 프로필에서 response-timeout은 5초다")
     void appliesSameResponseTimeoutForEveryProfile(String profile) {
+        // when
         HttpClientProperties httpClient = Binder.get(loadEnvironment(profile))
                 .bind("spring.cloud.gateway.httpclient", HttpClientProperties.class)
                 .get();
 
+        // then
         assertThat(httpClient.getResponseTimeout()).isEqualTo(Duration.ofSeconds(5));
     }
 

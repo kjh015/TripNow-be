@@ -1,0 +1,40 @@
+description: 게시글을 작성하면 저장된 게시글 전체를 돌려준다
+request:
+  method: POST
+  url: /v1/posts
+  headers:
+    X-User-Id: "1"
+    X-Access-Token: access-token-1
+    Content-Type: application/json
+  body:
+    title: 부산 불꽃축제 후기
+    content: 광안리에서 본 불꽃축제
+    travelPlace: 광안리 해수욕장
+    address: 부산 수영구 광안해변로 219
+    category: FESTIVAL
+    region: BUSAN
+    images:
+      - temp/1/firework.png
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    success: true
+    code: COMMON201_1
+    message: 리소스가 성공적으로 생성되었습니다.
+    result:
+      postId: 10
+      memberId: 1
+      title: 부산 불꽃축제 후기
+      content: 광안리에서 본 불꽃축제
+      travelPlace: 광안리 해수욕장
+      address: 부산 수영구 광안해변로 219
+      category: FESTIVAL
+      region: BUSAN
+      images:
+        - imageKey: posts/10/firework.png
+          sortOrder: 0
+      createdAt: "2026-10-01T09:00:00.123456Z"
+      updatedAt: "2026-10-01T09:00:00.123456Z"
+      version: 1

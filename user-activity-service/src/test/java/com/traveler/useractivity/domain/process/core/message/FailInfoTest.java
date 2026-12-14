@@ -19,10 +19,13 @@ class FailInfoTest {
     @EnumSource(ProcessFailCode.class)
     @DisplayName("직렬화한 FailInfo JSON에 실패 코드의 stage가 실린다 (Logstash가 fail_info.stage로 옮김)")
     void serializedJsonContainsStage(ProcessFailCode code) throws Exception {
+        // given
         FailInfo failInfo = new FailInfo(code, 1L, "rule", "detail");
 
+        // when
         JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(failInfo));
 
+        // then
         assertThat(json.get("code").asText()).isEqualTo(code.name());
         assertThat(json.get("stage").asText()).isEqualTo(code.getStage().name());
     }
@@ -30,8 +33,10 @@ class FailInfoTest {
     @Test
     @DisplayName("포맷 실패는 FORMAT 단계로 기록된다")
     void formatFailureStageIsFormat() {
+        // when
         FailInfo failInfo = new FailInfo(ProcessFailCode.FORMAT_RULE_NOT_FOUND, null, null, "detail");
 
+        // then
         assertThat(failInfo.stage()).isEqualTo(FailStage.FORMAT);
     }
 }
