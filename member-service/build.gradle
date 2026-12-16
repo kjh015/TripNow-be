@@ -34,6 +34,7 @@ dependencies {
     implementation project(':common:api')
     implementation project(':common:support:logging')
     implementation project(':common:support:monitoring')
+    implementation project(':common:support:readiness')
     implementation project(':common:db')
 
     // Web & Lombok & Mysql

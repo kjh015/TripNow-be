@@ -13,6 +13,8 @@ spring:
       - classpath:logging.yml
       # 공통 모니터링 설정 (common/support/monitoring)
       - classpath:monitoring.yml
+      # 공통 기동 준비 설정: 웜업이 끝나야 readiness·Eureka 상태가 UP (common/support/readiness)
+      - classpath:readiness.yml
 
   data:
     redis:
@@ -24,6 +26,14 @@ spring:
       cache:
         # 레지스트리 조회 주기에 맞춰 LB 인스턴스 캐시도 줄인다 (기본 35s)
         ttl: 5s
+      # 서비스별 로드밸런서 설정은 기본으로 첫 요청 때 만든다. 기동 중에 미리 만들어 첫 요청이 그 비용을 치르지 않게 한다
+      # 이름은 @FeignClient name(DownstreamServiceNames)과 같아야 한다
+      eager-load:
+        clients:
+          - member-service
+          - post-service
+          - search-service
+          - user-activity-service
     openfeign:
       circuitbreaker:
         # 모든 Feign 메서드를 서킷 브레이커로 감싼다. 서킷 이름은 DownstreamCircuitBreakerConfig가 하위 서비스 이름으로 정한다
@@ -128,6 +138,22 @@ eureka:
       defaultZone: ${EUREKA_SERVERS}/eureka
 
 app:
+  # 기동 직후, 준비 완료(readiness) 전에 아래 GET 요청을 자기 자신에게 보내 첫 요청 지연을 미리 치른다 (WarmupRunner)
+  # 조회만 하고 데이터를 바꾸지 않는 경로만 넣는다
+  warmup:
+    # 하위 서비스 4개의 Feign 클라이언트·로드밸런서·서킷 브레이커를 모두 거치도록 고른다
+    paths:
+      - /api/v1/search/posts/feed
+      - /api/v1/search/posts?keyword=travel
+      - /api/v1/members/availability/login-id?loginId=warmupcheck
+      - /api/v1/admin/members?page=0&size=10
+      - /api/v1/admin/posts?page=0&size=10
+      - /api/v1/admin/histories?page=0&size=10
+    # 관리자 API는 게이트웨이가 넣어 주는 내부 인증 헤더가 있어야 열린다. 웜업 요청은 localhost로만 가므로 고정값을 쓴다
+    headers:
+      X-User-Id: "0"
+      X-User-Roles: ROLE_ADMIN
+      X-Access-Token: warmup
   jwt:
     refresh-expiration: ${JWT_REFRESH_EXPIRATION:1209600000} # 14일
   frontend:

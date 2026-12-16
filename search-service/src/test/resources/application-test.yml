@@ -18,3 +18,8 @@ spring:
 eureka:
   client:
     enabled: false
+
+app:
+  # 테스트 컨텍스트마다 자기 자신에게 요청을 보내지 않게 끈다
+  warmup:
+    enabled: false
