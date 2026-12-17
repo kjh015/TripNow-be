@@ -35,6 +35,7 @@ dependencies {
     implementation project(':common:api')
     implementation project(':common:support:logging')
     implementation project(':common:support:monitoring')
+    implementation project(':common:support:readiness')
 
     // Web & Lombok
     implementation 'org.springframework.boot:spring-boot-starter-web'

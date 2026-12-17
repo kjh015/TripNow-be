@@ -1,0 +1,43 @@
+plugins {
+    id 'java-library'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+dependencyManagement {
+    imports {
+        mavenBom "org.springframework.boot:spring-boot-dependencies:3.4.5"
+        mavenBom "org.springframework.cloud:spring-cloud-dependencies:2024.0.1"
+    }
+}
+
+group = 'com.traveler.common'
+version = '0.0.1-SNAPSHOT'
+description = 'readiness'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.slf4j:slf4j-api'
+
+    // AutoConfiguration 등록, ApplicationRunner·준비 상태(readiness) 이벤트
+    implementation 'org.springframework.boot:spring-boot-autoconfigure'
+
+    // 준비 상태를 Eureka 등록 상태에 반영한다. Eureka 클라이언트는 각 서비스가 가져오므로 여기서는 컴파일에만 쓴다
+    compileOnly 'com.netflix.eureka:eureka-client'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'com.netflix.eureka:eureka-client'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}

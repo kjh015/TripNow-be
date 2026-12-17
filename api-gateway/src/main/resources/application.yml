@@ -8,7 +8,7 @@ management:
   endpoint:
     health:
       probes:
-        # liveness·readiness를 서비스 포트의 /livez·/readyz에도 노출한다. ALB·ECS 헬스체크가 이 경로를 쓴다
+        # liveness·readiness를 서비스 포트의 /livez·/readyz에도 노출한다. ALB 헬스체크는 웜업이 끝나야 UP이 되는 /readyz를 쓴다
         add-additional-paths: true
 
 spring:
@@ -22,6 +22,8 @@ spring:
       - classpath:logging.yml
       # 공통 모니터링 설정 (common/support/monitoring)
       - classpath:monitoring.yml
+      # 공통 기동 준비 설정: 웜업이 끝나야 readiness·Eureka 상태가 UP (common/support/readiness)
+      - classpath:readiness.yml
 
   data:
     redis:
@@ -44,6 +46,10 @@ spring:
       cache:
         # 레지스트리 조회 주기에 맞춰 LB 인스턴스 캐시도 줄인다 (기본 35s)
         ttl: 5s
+      # 서비스별 로드밸런서 설정은 기본으로 첫 요청 때 만든다. 기동 중에 미리 만들어 첫 요청이 그 비용을 치르지 않게 한다
+      eager-load:
+        clients:
+          - web-api-service
     gateway:
       routes:
         - id: web-api-service-signup
@@ -155,6 +161,13 @@ eureka:
 
 #security key
 app:
+  # 기동 직후, 준비 완료(readiness) 전에 아래 GET 요청을 자기 자신에게 보내 첫 요청 지연을 미리 치른다 (WarmupRunner)
+  # 조회만 하고 데이터를 바꾸지 않는 경로만 넣는다
+  warmup:
+    # 웹 API까지 이어지는 경로. 공개 라우트만 쓴다(내부 인증 헤더는 게이트웨이가 지운다)
+    paths:
+      - /api/v1/search/posts/feed
+      - /api/v1/members/availability/login-id?loginId=warmupcheck
   jwt:
     # 공개 JWK Set({"keys":[...]}). 토큰 헤더의 kid로 검증 키를 고른다
     public-jwks: ${JWT_PUBLIC_JWKS}

@@ -28,6 +28,7 @@ dependencies {
     implementation project(':common:core')
     implementation project(':common:support:logging')
     implementation project(':common:support:monitoring')
+    implementation project(':common:support:readiness')
 
     // Lombok
     compileOnly 'org.projectlombok:lombok'
