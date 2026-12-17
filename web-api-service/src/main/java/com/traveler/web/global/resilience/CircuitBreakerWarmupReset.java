@@ -4,6 +4,7 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -13,9 +14,12 @@ import org.springframework.stereotype.Component;
  *
  * <p>웜업 1회차는 일부러 느린 첫 호출을 미리 치르는 요청이라 느린 호출·실패로 집계되기 쉽다. 그대로 두면 사용자 요청이 들어오자마자
  * 서킷이 열릴 수 있다. ApplicationReadyEvent는 웜업(ApplicationRunner)이 끝난 뒤, readiness가 ACCEPTING_TRAFFIC이 되기 전에 온다.
+ *
+ * <p>웜업을 끄면 지울 기록도 없으므로 등록하지 않는다
  */
 @Slf4j
 @Component
+@ConditionalOnProperty(prefix = "app.warmup", name = "enabled", havingValue = "true", matchIfMissing = true)
 @RequiredArgsConstructor
 public class CircuitBreakerWarmupReset {
 

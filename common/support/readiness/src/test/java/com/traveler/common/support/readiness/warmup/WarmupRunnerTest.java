@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -147,6 +149,40 @@ class WarmupRunnerTest {
         // then
         assertThat(received).containsExactly("GET /slow", "GET /b role=null");
         assertThat(elapsedMs).isLessThan(1_000);
+    }
+
+    @Test
+    @DisplayName("응답 본문이 끝나지 않는 스트리밍 응답도 요청 대기 시간 안에 끊고 다음 요청으로 넘어간다")
+    void timesOutStreamingResponseBody() {
+        // given: 헤더와 첫 데이터는 바로 보내고 본문은 닫지 않는다(SSE처럼)
+        server.createContext("/stream", exchange -> {
+            received.add("GET /stream");
+            exchange.sendResponseHeaders(200, 0);
+            try {
+                exchange.getResponseBody().write("data: hello\n\n".getBytes(StandardCharsets.UTF_8));
+                exchange.getResponseBody().flush();
+                Thread.sleep(5_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (IOException ignored) {
+                // 클라이언트가 요청을 끊으면 쓰기가 실패한다
+            } finally {
+                exchange.close();
+            }
+        });
+        WarmupProperties properties = properties(List.of("/stream", "/b"), 1);
+        properties.setRequestTimeout(Duration.ofMillis(300));
+        WarmupRunner runner = new WarmupRunner(properties, List.of(), environmentWithPort());
+
+        // when
+        long start = System.nanoTime();
+        runner.run(new DefaultApplicationArguments());
+        long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+
+        // then
+        assertThat(received).containsExactly("GET /stream", "GET /b role=null");
+        // 서버는 본문을 5초 동안 열어 둔다. 그보다 훨씬 빨리 끝나면 본문 대기에서 끊은 것이다(첫 HttpClient 생성 비용은 여유로 둔다)
+        assertThat(elapsedMs).isLessThan(4_000);
     }
 
     private MockEnvironment environmentWithPort() {

@@ -6,6 +6,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -62,16 +66,20 @@ public class WarmupRunner implements ApplicationRunner, Ordered {
                 properties.getMaxDuration().toMillis());
 
         Result result = new Result();
-        try (HttpClient client = HttpClient.newBuilder()
+        HttpClient client = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(properties.getRequestTimeout())
-                .build()) {
+                .build();
+        try {
             // 회차 단위로 돈다. 시간 상한에 걸려도 모든 경로가 최소 한 번은 실행되도록 첫 회차를 먼저 끝낸다
             for (int round = 1; round <= properties.getIterations(); round++) {
                 if (!runRound(round, client, port, paths, deadline, result)) {
                     break;
                 }
             }
+        } finally {
+            // close()는 진행 중인 요청이 끝날 때까지 기다린다. 시간 초과로 버린 요청이 남아 있을 수 있어 즉시 닫는다
+            client.shutdownNow();
         }
 
         log.info(
@@ -123,7 +131,14 @@ public class WarmupRunner implements ApplicationRunner, Ordered {
         }
     }
 
-    /** @return 계속 진행해도 되면 true. 스레드가 인터럽트되면(종료 중) false */
+    /**
+     * 요청 하나를 보내고 응답 본문까지 받는다.
+     *
+     * <p>{@code HttpRequest.timeout}은 응답 헤더를 받을 때까지만 적용된다(JDK 21). SSE처럼 본문이 끝나지 않는 응답도 대기
+     * 시간 안에 끊도록 응답 전체를 기다리는 시간을 따로 제한한다.
+     *
+     * @return 계속 진행해도 되면 true. 스레드가 인터럽트되면(종료 중) false
+     */
     private boolean sendRequest(HttpClient client, String port, String path, int round, long deadline, Result result) {
         Duration timeout = remainingOrTimeout(deadline);
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
@@ -133,9 +148,10 @@ public class WarmupRunner implements ApplicationRunner, Ordered {
 
         long t0 = System.nanoTime();
         result.steps++;
+        CompletableFuture<HttpResponse<Void>> response =
+                client.sendAsync(builder.build(), HttpResponse.BodyHandlers.discarding());
         try {
-            int status = client.send(builder.build(), HttpResponse.BodyHandlers.discarding())
-                    .statusCode();
+            int status = response.get(timeout.toNanos(), TimeUnit.NANOSECONDS).statusCode();
             if (status >= 400) {
                 result.failures++;
                 log.warn("[Warmup] GET {} round={} status={} latencyMs={}", path, round, status, elapsedMs(t0));
@@ -144,13 +160,29 @@ public class WarmupRunner implements ApplicationRunner, Ordered {
             }
             return true;
         } catch (InterruptedException e) {
+            response.cancel(true);
             Thread.currentThread().interrupt();
             result.failures++;
             log.warn("[Warmup] Interrupted. GET {} round={}", path, round);
             return false;
-        } catch (Exception e) {
+        } catch (TimeoutException e) {
+            response.cancel(true);
             result.failures++;
-            log.warn("[Warmup] GET {} round={} latencyMs={} failed: {}", path, round, elapsedMs(t0), e.toString());
+            log.warn(
+                    "[Warmup] GET {} round={} latencyMs={} failed: response not completed within {}ms",
+                    path,
+                    round,
+                    elapsedMs(t0),
+                    timeout.toMillis());
+            return true;
+        } catch (ExecutionException e) {
+            result.failures++;
+            log.warn(
+                    "[Warmup] GET {} round={} latencyMs={} failed: {}",
+                    path,
+                    round,
+                    elapsedMs(t0),
+                    String.valueOf(e.getCause()));
             return true;
         }
     }
