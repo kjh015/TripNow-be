@@ -1,0 +1,18 @@
+description: 쓸 수 있는 로그인 ID의 중복을 확인하면 사용 가능과 AVAILABLE을 돌려준다
+request:
+  method: GET
+  url: /v1/members/availability/login-id
+  queryParameters:
+    loginId: traveler123
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    success: true
+    code: COMMON200_1
+    message: 요청이 정상적으로 처리되었습니다.
+    result:
+      isAvailable: true
+      value: traveler123
+      reason: AVAILABLE

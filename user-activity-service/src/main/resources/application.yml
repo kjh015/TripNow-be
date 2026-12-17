@@ -13,6 +13,8 @@ spring:
       - classpath:logging.yml
       # 공통 모니터링 설정 (common/support/monitoring)
       - classpath:monitoring.yml
+      # 공통 기동 준비 설정: 웜업이 끝나야 readiness·Eureka 상태가 UP (common/support/readiness)
+      - classpath:readiness.yml
 
   elasticsearch:
     # 값 형식은 "호스트:포트" (스킴 없음). ElasticsearchConfig의
@@ -118,6 +120,17 @@ eureka:
       defaultZone: ${EUREKA_SERVERS}/eureka
 
 app:
+  # 기동 직후, 준비 완료(readiness) 전에 아래 GET 요청을 자기 자신에게 보내 첫 요청 지연을 미리 치른다 (WarmupRunner)
+  # 조회만 하고 데이터를 바꾸지 않는 경로만 넣는다
+  warmup:
+    paths:
+      - /v1/admin/histories?page=0&size=10
+      - /v1/admin/log-processes?page=0&size=10
+    # 관리자 API는 게이트웨이가 넣어 주는 내부 인증 헤더가 있어야 열린다. 웜업 요청은 localhost로만 가므로 고정값을 쓴다
+    headers:
+      X-User-Id: "0"
+      X-User-Roles: ROLE_ADMIN
+      X-Access-Token: warmup
   kafka:
     topics:
       format-stream: "user-activity-service.process.format.stream"

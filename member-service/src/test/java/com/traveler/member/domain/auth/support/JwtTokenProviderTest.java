@@ -28,10 +28,13 @@ class JwtTokenProviderTest {
     @Test
     @DisplayName("발급한 토큰 헤더에 개인 JWK의 kid가 들어간다")
     void putsKidInHeader() {
+        // given
         JwtTokenProvider provider = provider(privateJwk(NEW_KEY, "v2"), JWK_SET);
 
+        // when
         String token = provider.createAccessToken(42L, List.of(RoleType.ROLE_USER));
 
+        // then
         assertThat(Jwts.parser()
                         .verifyWith(NEW_KEY.getPublic())
                         .build()
@@ -44,10 +47,12 @@ class JwtTokenProviderTest {
     @Test
     @DisplayName("서명 키를 교체한 뒤에도 옛 키로 발급한 토큰을 검증한다")
     void verifiesTokenIssuedBeforeRotation() {
+        // given
         String oldToken =
                 provider(privateJwk(OLD_KEY, "v1"), JWK_SET).createRefreshToken(42L, List.of(RoleType.ROLE_USER));
         JwtTokenProvider rotated = provider(privateJwk(NEW_KEY, "v2"), JWK_SET);
 
+        // when & then
         assertThat(rotated.validateToken(oldToken).getSubject()).isEqualTo("42");
         assertThat(rotated.getRemainingExpirationTime(oldToken)).isPositive();
     }
@@ -55,10 +60,12 @@ class JwtTokenProviderTest {
     @Test
     @DisplayName("Set에 없는 kid로 서명한 토큰은 검증에 실패한다")
     void rejectsUnknownKid() {
+        // given
         String token = provider(privateJwk(UNTRUSTED_KEY, "v3"), jwkSet(publicJwk(UNTRUSTED_KEY, "v3")))
                 .createAccessToken(42L, List.of(RoleType.ROLE_USER));
         JwtTokenProvider provider = provider(privateJwk(NEW_KEY, "v2"), JWK_SET);
 
+        // when & then
         assertThatThrownBy(() -> provider.validateToken(token))
                 .isInstanceOfSatisfying(MemberServiceException.class, e -> assertThat(e.getCode())
                         .isEqualTo(MemberServiceErrorCode.SIGNATURE_INVALID_JWT));
@@ -67,6 +74,7 @@ class JwtTokenProviderTest {
     @Test
     @DisplayName("개인 JWK의 kid가 Set에 없으면 기동에 실패한다")
     void requiresSigningKidInSet() {
+        // when & then
         assertThatThrownBy(() -> provider(privateJwk(UNTRUSTED_KEY, "v3"), JWK_SET))
                 .isInstanceOf(IllegalStateException.class);
     }
@@ -74,6 +82,7 @@ class JwtTokenProviderTest {
     @Test
     @DisplayName("개인 JWK와 Set의 같은 kid 공개키가 다르면 기동에 실패한다")
     void requiresMatchingPublicKey() {
+        // when & then
         assertThatThrownBy(() -> provider(privateJwk(UNTRUSTED_KEY, "v1"), JWK_SET))
                 .isInstanceOf(IllegalStateException.class);
     }
@@ -81,6 +90,7 @@ class JwtTokenProviderTest {
     @Test
     @DisplayName("개인 JWK에 kid가 없으면 기동에 실패한다")
     void requiresKidOnPrivateJwk() {
+        // when & then
         assertThatThrownBy(() -> provider(privateJwk(OLD_KEY, null), JWK_SET))
                 .isInstanceOf(IllegalStateException.class);
     }

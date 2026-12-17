@@ -1,0 +1,19 @@
+description: 작성자가 게시글을 삭제하면 게시글 ID와 삭제 시각, 버전을 돌려준다
+request:
+  method: DELETE
+  url: /v1/posts/10
+  headers:
+    X-User-Id: "1"
+    X-Access-Token: access-token-1
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    success: true
+    code: COMMON200_1
+    message: 요청이 정상적으로 처리되었습니다.
+    result:
+      postId: 10
+      deletedAt: "2026-10-03T09:00:00.123456Z"
+      version: 3

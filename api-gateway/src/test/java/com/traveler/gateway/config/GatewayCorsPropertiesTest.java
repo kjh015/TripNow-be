@@ -24,8 +24,10 @@ class GatewayCorsPropertiesTest {
     @ValueSource(strings = {"default", "dev", "prod"})
     @DisplayName("운영 기준 프로필은 필요한 헤더만 허용하고 기본값을 공유한다")
     void usesOperationalValues(String profile) {
+        // when
         CorsConfiguration cors = corsOf(profile);
 
+        // then
         assertThat(cors.getAllowedOrigins()).containsExactly("https://tripnow.shop");
         assertThat(cors.getAllowedHeaders()).containsExactly("Content-Type", "Authorization");
         assertThat(cors.getAllowedMethods()).contains("PATCH");
@@ -36,8 +38,10 @@ class GatewayCorsPropertiesTest {
     @Test
     @DisplayName("local 프로필은 허용 헤더만 넓히고 나머지는 기본값을 따른다")
     void relaxesOnlyOnLocal() {
+        // when
         CorsConfiguration cors = corsOf("local");
 
+        // then
         assertThat(cors.getAllowedOrigins()).containsExactly("http://localhost:3000");
         assertThat(cors.getAllowedHeaders()).containsExactly("*");
         assertThat(cors.getAllowedMethods()).contains("PATCH");

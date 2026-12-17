@@ -1,0 +1,8 @@
+# 서비스 공통 기동 준비 설정. 각 서비스 application.yml의 spring.config.import로 가져온다.
+# 웜업(WarmupRunner)이 끝나야 readiness가 UP이 되고, 그때 Eureka 등록 상태도 UP이 된다.
+# 서비스마다 다른 값(app.warmup.paths·headers)은 각 서비스의 application.yml에 둔다.
+eureka:
+  instance:
+    # 웹 서버가 열리자마자 UP으로 등록되면 웜업 전의 인스턴스로 요청이 간다.
+    # STARTING으로 등록해 두고 readiness가 ACCEPTING_TRAFFIC이 되면 UP으로 바꾼다(EurekaReadinessStatusUpdater)
+    initial-status: STARTING

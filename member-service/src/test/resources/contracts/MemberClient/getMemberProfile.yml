@@ -1,0 +1,18 @@
+description: 회원 한 명의 공개 프로필을 조회한다
+request:
+  method: GET
+  url: /v1/members/2
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    success: true
+    code: COMMON200_1
+    message: 요청이 정상적으로 처리되었습니다.
+    result:
+      memberId: 2
+      nickname: 제주도여행자
+      gender: FEMALE
+      birthDate: "1998-11-20"
+      age: 28

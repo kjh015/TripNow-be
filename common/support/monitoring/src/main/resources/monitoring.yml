@@ -9,9 +9,10 @@ management:
         include: health,prometheus
   endpoint:
     health:
-      # ECS 컨테이너 헬스체크: /actuator/health/liveness.
-      # 게이트웨이는 관리 포트를 분리해 서비스 포트의 /livez를 쓴다(api-gateway application.yml)
-      # liveness는 DB·Redis·ES 같은 외부 의존 상태를 합산하지 않아 외부 의존 장애로 연쇄 재시작되지 않는다
+      # ECS 컨테이너 헬스체크: /actuator/health/readiness.
+      # 게이트웨이는 컨테이너 헬스체크 없이 ALB 대상 그룹 헬스체크로 서비스 포트의 /readyz를 쓴다(관리 포트 분리, api-gateway application.yml)
+      # readiness는 웜업이 끝난 뒤에 UP이 되므로(common/support/readiness), ECS는 웜업이 끝나야 새 태스크를 정상으로 보고 배포를 완료한다
+      # liveness·readiness 모두 DB·Redis·ES 같은 외부 의존 상태를 합산하지 않아 외부 의존 장애로 연쇄 재시작되지 않는다
       probes:
         enabled: true
       show-details: never

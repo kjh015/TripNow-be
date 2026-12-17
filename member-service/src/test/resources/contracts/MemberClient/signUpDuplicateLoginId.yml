@@ -1,0 +1,22 @@
+description: 이미 있는 아이디로 회원가입하면 409 MEMBER409_1로 실패한다
+request:
+  method: POST
+  url: /v1/members
+  headers:
+    Content-Type: application/json
+  body:
+    loginId: taken123
+    password: password123!
+    email: taken@example.com
+    nickname: 중복여행자
+    gender: FEMALE
+    birthDate: "1995-05-05"
+response:
+  status: 409
+  headers:
+    Content-Type: application/json
+  body:
+    success: false
+    code: MEMBER409_1
+    message: 이미 존재하는 아이디입니다.
+    result: null

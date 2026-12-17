@@ -13,6 +13,8 @@ spring:
       - classpath:logging.yml
       # 공통 모니터링 설정 (common/support/monitoring)
       - classpath:monitoring.yml
+      # 공통 기동 준비 설정: 웜업이 끝나야 readiness·Eureka 상태가 UP (common/support/readiness)
+      - classpath:readiness.yml
 
   elasticsearch:
     # 값 형식은 "호스트:포트" (스킴 없음). ElasticsearchConfig의
@@ -82,6 +84,12 @@ eureka:
       defaultZone: ${EUREKA_SERVERS}/eureka
 
 app:
+  # 기동 직후, 준비 완료(readiness) 전에 아래 GET 요청을 자기 자신에게 보내 첫 요청 지연을 미리 치른다 (WarmupRunner)
+  # 조회만 하고 데이터를 바꾸지 않는 경로만 넣는다
+  warmup:
+    paths:
+      - /v1/search/posts/feed
+      - /v1/search/posts?keyword=travel
   kafka:
     topics:
       post-events: "post-service.post.events"

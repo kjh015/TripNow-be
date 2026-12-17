@@ -60,11 +60,14 @@ class KafkaConfigErrorHandlerTest {
     @Test
     @DisplayName("필터 규칙 문법 오류(5xx지만 규칙 자체 문제)는 재시도 없이 첫 실패에서 DLT로 보낸다")
     void invalidRuleSyntaxIsNotRetried() {
+        // given
         UserActivityServiceException cause = new UserActivityServiceException(
                 UserActivityServiceErrorCode.INVALID_FILTER_RULE_SYNTAX, parseException());
 
+        // when
         boolean recovered = errorHandler.handleOne(listenerFailure(cause), record(), consumer, container);
 
+        // then
         assertThat(recovered).isTrue();
         verifyPublishedToDlt();
     }
@@ -72,12 +75,15 @@ class KafkaConfigErrorHandlerTest {
     @Test
     @DisplayName("4xx 코드 예외는 재시도 없이 첫 실패에서 DLT로 보낸다")
     void clientErrorIsNotRetried() {
+        // given
         UserActivityServiceException cause = new UserActivityServiceException(
                 UserActivityServiceErrorCode.LOG_DATA_MISMATCH,
                 new SpelEvaluationException(SpelMessage.TYPE_NOT_FOUND, "x"));
 
+        // when
         boolean recovered = errorHandler.handleOne(listenerFailure(cause), record(), consumer, container);
 
+        // then
         assertThat(recovered).isTrue();
         verifyPublishedToDlt();
     }
@@ -85,11 +91,14 @@ class KafkaConfigErrorHandlerTest {
     @Test
     @DisplayName("그 외 5xx 코드 예외는 기존대로 재시도 대상이라 첫 실패에서 DLT로 보내지 않는다")
     void serverErrorIsRetried() {
+        // given
         UserActivityServiceException cause =
                 new UserActivityServiceException(UserActivityServiceErrorCode.TOPIC_NOT_CONFIGURED);
 
+        // when
         boolean recovered = errorHandler.handleOne(listenerFailure(cause), record(), consumer, container);
 
+        // then
         assertThat(recovered).isFalse();
         verify(kafkaTemplate, never()).send(any(ProducerRecord.class));
     }

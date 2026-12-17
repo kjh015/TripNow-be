@@ -5,12 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.traveler.post.global.outbox.entity.Outbox;
 import com.traveler.post.global.outbox.enums.OutboxStatus;
 import com.traveler.post.testsupport.IntegrationTestSupport;
+import com.traveler.post.testsupport.fixture.OutboxFixture;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,9 +36,9 @@ class OutboxRepositoryIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("INIT은 기준 시각 전에 만든 것만, FAILED는 재시도 시각이 지났거나 없고 한도 미만인 것만 고른다")
     void findRetryableMessages() {
+        // given
         Instant now = Instant.now();
         Instant initThreshold = now.minusSeconds(150);
-
         Outbox oldInit = save(OutboxStatus.INIT, 0, null, now.minusSeconds(200));
         Outbox freshInit = save(OutboxStatus.INIT, 0, null, now.minusSeconds(100));
         Outbox dueFailed = save(OutboxStatus.FAILED, 3, now.minusSeconds(1), now.minusSeconds(10));
@@ -48,7 +48,6 @@ class OutboxRepositoryIntegrationTest extends IntegrationTestSupport {
         Outbox sent = save(OutboxStatus.SENT, 0, null, now.minusSeconds(500));
         em.flush();
         em.clear();
-
         Set<Long> mine = Set.of(
                 oldInit.getId(),
                 freshInit.getId(),
@@ -57,32 +56,26 @@ class OutboxRepositoryIntegrationTest extends IntegrationTestSupport {
                 legacyFailed.getId(),
                 exhaustedFailed.getId(),
                 sent.getId());
+
+        // when
         List<Long> found =
                 outboxRepository.findRetryableMessages(initThreshold, MAX_RETRY, now, PageRequest.of(0, 1000)).stream()
                         .map(Outbox::getId)
                         .filter(mine::contains)
                         .toList();
 
+        // then
         // id 순서
         assertThat(found).containsExactly(oldInit.getId(), dueFailed.getId(), legacyFailed.getId());
     }
 
     private Outbox save(OutboxStatus status, int retryCount, Instant nextRetryAt, Instant createdAt) {
-        Outbox outbox = outboxRepository.saveAndFlush(Outbox.builder()
-                .eventId(UUID.randomUUID().toString())
-                .aggregateType("POST")
-                .aggregateId(1L)
-                .eventType("CREATED")
-                .topic("test-topic")
-                .payload("{}")
-                .status(status)
-                .retryCount(retryCount)
-                .build());
-        // created_at은 Auditing이 채우므로 직접 바꾼다. next_retry_at도 엔티티 메서드 대신 값으로 정한다
-        em.createNativeQuery(
-                        "UPDATE outbox_post SET created_at = :createdAt, next_retry_at = :nextRetryAt WHERE id = :id")
+        // next_retry_at은 엔티티 메서드(failed) 대신 값으로 정한다. DB 정밀도(마이크로초)에 맞춰 자른다
+        Outbox outbox = outboxRepository.saveAndFlush(OutboxFixture.outbox(
+                status, retryCount, nextRetryAt == null ? null : nextRetryAt.truncatedTo(ChronoUnit.MICROS)));
+        // created_at은 Auditing이 채우므로 직접 바꾼다
+        em.createNativeQuery("UPDATE outbox_post SET created_at = :createdAt WHERE id = :id")
                 .setParameter("createdAt", createdAt.truncatedTo(ChronoUnit.MICROS))
-                .setParameter("nextRetryAt", nextRetryAt == null ? null : nextRetryAt.truncatedTo(ChronoUnit.MICROS))
                 .setParameter("id", outbox.getId())
                 .executeUpdate();
         return outbox;

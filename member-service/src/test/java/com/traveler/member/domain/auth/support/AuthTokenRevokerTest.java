@@ -42,22 +42,27 @@ class AuthTokenRevokerTest {
 
     @Test
     @DisplayName("revokeAll은 Redis 예외를 그대로 전파한다 (로그아웃 실패를 알린다)")
-    void revokeAll_redisFailure_propagates() {
+    void revokeAllPropagatesWhenRedisFails() {
+        // given
         willThrow(new RedisConnectionFailureException("down"))
                 .given(refreshTokenRepository)
                 .deleteByMemberId(MEMBER_ID);
 
+        // when & then
         assertThatThrownBy(() -> authTokenRevoker.revokeAll(MEMBER_ID, ACCESS_TOKEN))
                 .isInstanceOf(RedisConnectionFailureException.class);
     }
 
     @Test
     @DisplayName("블랙리스트 등록을 리프레시 토큰 삭제보다 먼저 한다")
-    void revokeAll_blacklistsBeforeDeletingRefreshToken() {
+    void revokeAllBlacklistsBeforeDeletingRefreshToken() {
+        // given
         given(jwtTokenProvider.getRemainingExpirationTime(ACCESS_TOKEN)).willReturn(1_000L);
 
+        // when
         authTokenRevoker.revokeAll(MEMBER_ID, ACCESS_TOKEN);
 
+        // then
         InOrder inOrder = inOrder(tokenBlacklistRepository, refreshTokenRepository);
         inOrder.verify(tokenBlacklistRepository).save(anyString(), eq(1_000L));
         inOrder.verify(refreshTokenRepository).deleteByMemberId(MEMBER_ID);
@@ -65,25 +70,29 @@ class AuthTokenRevokerTest {
 
     @Test
     @DisplayName("리프레시 토큰 삭제가 실패해도 블랙리스트 등록은 한다")
-    void revokeAll_refreshDeleteFailure_stillBlacklists() {
+    void revokeAllStillBlacklistsWhenRefreshDeleteFails() {
+        // given
         given(jwtTokenProvider.getRemainingExpirationTime(ACCESS_TOKEN)).willReturn(1_000L);
         willThrow(new QueryTimeoutException("timeout"))
                 .given(refreshTokenRepository)
                 .deleteByMemberId(MEMBER_ID);
 
+        // when & then
         assertThatThrownBy(() -> authTokenRevoker.revokeAll(MEMBER_ID, ACCESS_TOKEN))
                 .isInstanceOf(QueryTimeoutException.class);
-
         verify(tokenBlacklistRepository).save(anyString(), eq(1_000L));
     }
 
     @Test
     @DisplayName("이미 만료된 액세스 토큰은 블랙리스트에 등록하지 않는다")
-    void revokeAll_expiredAccessToken_skipsBlacklist() {
+    void revokeAllSkipsBlacklistWhenAccessTokenExpired() {
+        // given
         given(jwtTokenProvider.getRemainingExpirationTime(ACCESS_TOKEN)).willReturn(0L);
 
+        // when
         authTokenRevoker.revokeAll(MEMBER_ID, ACCESS_TOKEN);
 
+        // then
         verify(refreshTokenRepository).deleteByMemberId(MEMBER_ID);
         verify(tokenBlacklistRepository, never()).save(anyString(), anyLong());
     }

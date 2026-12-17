@@ -1,5 +1,6 @@
 package com.traveler.web.domain.member.facade;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -37,11 +38,11 @@ class AuthFacadeTest {
     @NullAndEmptySource
     @ValueSource(strings = {" "})
     @DisplayName("리프레시 토큰 쿠키가 없으면 member-service를 부르지 않고 401 REFRESH_TOKEN_MISSING으로 끝낸다")
-    void reissue_withoutRefreshToken_throwsUnauthorized(String refreshToken) {
+    void reissueThrowsUnauthorizedWithoutRefreshToken(String refreshToken) {
+        // when & then
         assertThatThrownBy(() -> authFacade.reissue(refreshToken, new MockHttpServletResponse()))
-                .isInstanceOf(WebApiServiceException.class)
-                .extracting("code")
-                .isEqualTo(WebApiServiceErrorCode.REFRESH_TOKEN_MISSING);
+                .isInstanceOfSatisfying(WebApiServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(WebApiServiceErrorCode.REFRESH_TOKEN_MISSING));
         verifyNoInteractions(authClientAdapter);
     }
 }

@@ -5,7 +5,6 @@ import static org.awaitility.Awaitility.await;
 
 import com.traveler.common.core.response.PageResponse;
 import com.traveler.member.domain.member.dto.response.AdminMemberResponse;
-import com.traveler.member.domain.member.entity.Member;
 import com.traveler.member.domain.member.entity.MemberWithdrawal;
 import com.traveler.member.domain.member.enums.ContentDeletionStatus;
 import com.traveler.member.domain.member.enums.WithdrawalReason;
@@ -14,6 +13,7 @@ import com.traveler.member.domain.member.repository.MemberWithdrawalRepository;
 import com.traveler.member.domain.member.service.command.AdminMemberCommandService;
 import com.traveler.member.domain.member.service.query.AdminMemberQueryService;
 import com.traveler.member.testsupport.IntegrationTestSupport;
+import com.traveler.member.testsupport.fixture.MemberFixture;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -84,6 +84,7 @@ class PostEventConsumerIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("정리 미완료 조회는 탈퇴 후 30분이 지난 PENDING 회원만 돌려준다")
     void pendingWithdrawalQueryReturnsOnlyStalePending() throws Exception {
+        // given
         Long stale = withdrawnMember("content-pending");
         Long recent = withdrawnMember("content-recent");
         Long done = withdrawnMember("content-finished");
@@ -92,9 +93,11 @@ class PostEventConsumerIntegrationTest extends IntegrationTestSupport {
         withdrawnBefore(stale, 31);
         withdrawnBefore(done, 31);
 
+        // when
         PageResponse<AdminMemberResponse.PendingWithdrawalDTO> pending =
                 adminMemberQueryService.getPendingWithdrawals(PageRequest.of(0, 1000));
 
+        // then
         assertThat(pending.content())
                 .extracting(AdminMemberResponse.PendingWithdrawalDTO::memberId)
                 .contains(stale)
@@ -117,12 +120,8 @@ class PostEventConsumerIntegrationTest extends IntegrationTestSupport {
     }
 
     private Long withdrawnMember(String loginId) {
-        Long memberId = memberRepository
-                .save(Member.builder()
-                        .loginId(loginId + "-" + UUID.randomUUID().toString().substring(0, 8))
-                        .nickname("탈퇴자")
-                        .build())
-                .getId();
+        Long memberId =
+                memberRepository.save(MemberFixture.withdrawingMember(loginId)).getId();
         adminMemberCommandService.deleteMember(memberId);
         return memberId;
     }

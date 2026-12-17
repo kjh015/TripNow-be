@@ -1,0 +1,21 @@
+description: 이미지 업로드 URL을 요청하면 S3 업로드 URL과 임시 이미지 키를 돌려준다
+request:
+  method: GET
+  url: /v1/posts/images/presigned-url
+  headers:
+    X-User-Id: "1"
+    X-Access-Token: access-token-1
+  queryParameters:
+    fileName: firework.png
+    contentType: image/png
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    success: true
+    code: COMMON200_1
+    message: 요청이 정상적으로 처리되었습니다.
+    result:
+      url: https://tripnow-bucket.s3.ap-northeast-2.amazonaws.com/temp/1/firework.png?X-Amz-Signature=signature
+      imageKey: temp/1/firework.png

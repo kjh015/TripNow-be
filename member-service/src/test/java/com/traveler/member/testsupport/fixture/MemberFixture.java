@@ -1,7 +1,11 @@
 package com.traveler.member.testsupport.fixture;
 
+import com.traveler.member.domain.member.dto.request.MemberRequest;
 import com.traveler.member.domain.member.entity.Member;
+import com.traveler.member.domain.member.enums.Gender;
 import com.traveler.member.domain.member.enums.Provider;
+import java.time.LocalDate;
+import java.util.UUID;
 
 /** member-service 테스트가 함께 쓰는 회원 데이터. */
 public final class MemberFixture {
@@ -16,6 +20,14 @@ public final class MemberFixture {
         return Member.builder().id(id).loginId("traveler").nickname("여행자").build();
     }
 
+    /** 탈퇴시킬 회원. 통합 테스트는 DB를 함께 쓰므로 로그인 ID 뒤에 무작위 값을 붙인다. 저장 전이라 id는 비어 있다. */
+    public static Member withdrawingMember(String loginIdPrefix) {
+        return Member.builder()
+                .loginId(loginIdPrefix + "-" + UUID.randomUUID().toString().substring(0, 8))
+                .nickname("탈퇴자")
+                .build();
+    }
+
     /** 카카오로 가입한 회원 */
     public static Member kakaoMember(Long id) {
         return Member.builder()
@@ -24,5 +36,11 @@ public final class MemberFixture {
                 .providerId(KAKAO_PROVIDER_ID)
                 .email("traveler@example.com")
                 .build();
+    }
+
+    /** 중복 확인 대상인 로그인 ID·이메일·닉네임만 정한 가입 요청 */
+    public static MemberRequest.SignUpDTO signUpDto(String loginId, String email, String nickname) {
+        return new MemberRequest.SignUpDTO(
+                loginId, "password1!", email, nickname, Gender.MALE, LocalDate.of(1995, 5, 5));
     }
 }

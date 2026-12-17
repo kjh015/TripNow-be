@@ -1,0 +1,26 @@
+description: 작성자가 아닌 회원이 게시글을 수정하면 403 AUTH403_1로 실패한다
+request:
+  method: PATCH
+  url: /v1/posts/11
+  headers:
+    X-User-Id: "1"
+    X-Access-Token: access-token-1
+    Content-Type: application/json
+  body:
+    title: 부산 불꽃축제 다녀온 후기
+    content: 광안리에서 본 불꽃축제
+    travelPlace: 광안리 해수욕장
+    address: 부산 수영구 광안해변로 219
+    category: FESTIVAL
+    region: BUSAN
+    images:
+      - temp/1/firework.png
+response:
+  status: 403
+  headers:
+    Content-Type: application/json
+  body:
+    success: false
+    code: AUTH403_1
+    message: 해당 리소스에 접근할 권한이 없습니다.
+    result: null

@@ -1,0 +1,23 @@
+description: 로그인한 회원이 정보를 수정하면 회원 ID와 수정 시각을 돌려준다
+request:
+  method: PATCH
+  url: /v1/members/me
+  headers:
+    X-User-Id: "1"
+    X-Access-Token: access-token-1
+    Content-Type: application/json
+  body:
+    nickname: 새로운트래블러
+    gender: FEMALE
+    birthDate: "1996-06-06"
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    success: true
+    code: COMMON200_1
+    message: 요청이 정상적으로 처리되었습니다.
+    result:
+      memberId: 1
+      updatedAt: "2026-10-02T09:00:00.123456Z"

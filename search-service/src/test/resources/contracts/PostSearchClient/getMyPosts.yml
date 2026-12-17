@@ -1,0 +1,39 @@
+description: 로그인한 회원이 내 게시글을 조회하면 페이지 단위 목록을 돌려준다
+request:
+  method: GET
+  url: /v1/search/posts/me
+  headers:
+    X-User-Id: "1"
+    X-Access-Token: access-token-1
+  queryParameters:
+    page: 0
+    size: 10
+    sort: createdAt,DESC
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    success: true
+    code: COMMON200_1
+    message: 요청이 정상적으로 처리되었습니다.
+    result:
+      content:
+        - postId: 10
+          memberId: 1
+          title: 부산 불꽃축제 후기
+          category: FESTIVAL
+          region: BUSAN
+          starAvg: 4.5
+          viewCount: 100
+          likeCount: 5
+          commentCount: 2
+          popularityScore: 12.5
+          updatedAt: "2026-10-02T09:00:00.123456Z"
+          version: 2
+      currentPage: 0
+      size: 10
+      totalElements: 1
+      totalPages: 1
+      isFirst: true
+      isLast: true

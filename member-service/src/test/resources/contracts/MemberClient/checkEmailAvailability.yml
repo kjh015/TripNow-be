@@ -1,0 +1,18 @@
+description: 이미 쓰는 이메일의 중복을 확인하면 사용 불가와 DUPLICATED를 돌려준다
+request:
+  method: GET
+  url: /v1/members/availability/email
+  queryParameters:
+    email: taken@example.com
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    success: true
+    code: COMMON200_1
+    message: 요청이 정상적으로 처리되었습니다.
+    result:
+      isAvailable: false
+      value: taken@example.com
+      reason: DUPLICATED

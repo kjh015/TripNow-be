@@ -33,8 +33,10 @@ class KafkaProducerTest {
     @Test
     @DisplayName("키와 event-type·event-id 헤더를 실어 발행한다")
     void sendsKeyAndHeaders() {
+        // when
         kafkaProducer.send("post-service.post.events", "10", "evt-1", "UPDATED", "{\"postId\":10}");
 
+        // then
         ProducerRecord<String, String> record = captureSentRecord();
         assertThat(record.topic()).isEqualTo("post-service.post.events");
         assertThat(record.key()).isEqualTo("10");

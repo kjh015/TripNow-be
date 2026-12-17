@@ -61,11 +61,14 @@ class OutboxServiceTest {
     @Test
     @DisplayName("즉시 발행 경로는 aggregateId를 키로, eventId를 헤더로 싣는다")
     void publishSendsKeyAndEventId() {
+        // given
         OutboxEvent event =
                 OutboxEvent.of(POST_ID, PostEventType.DELETED, TOPIC, new PostMessage.DeletedDTO(POST_ID, 1L, null));
 
+        // when
         outboxService.publish(event);
 
+        // then
         ProducerRecord<String, String> record = captureSentRecords(1).get(0);
         assertThat(record.key()).isEqualTo("10");
         assertThat(header(record, KafkaProducer.EVENT_ID_HEADER)).isEqualTo(event.eventId());
@@ -76,6 +79,7 @@ class OutboxServiceTest {
     @Test
     @DisplayName("재시도 경로도 저장된 aggregateId·eventId로 같은 키와 헤더를 싣는다")
     void retrySendsSameKeyAndEventId() {
+        // given
         OutboxEvent event =
                 OutboxEvent.of(POST_ID, PostEventType.DELETED, TOPIC, new PostMessage.DeletedDTO(POST_ID, 1L, null));
         Outbox outbox = Outbox.builder()
@@ -89,9 +93,11 @@ class OutboxServiceTest {
         given(outboxStatusManager.claimRetryableMessages(any(), anyInt(), any(), any()))
                 .willReturn(List.of(outbox));
 
+        // when
         outboxService.retry();
         outboxService.publish(event);
 
+        // then
         List<ProducerRecord<String, String>> records = captureSentRecords(2);
         ProducerRecord<String, String> retried = records.get(0);
         ProducerRecord<String, String> published = records.get(1);
@@ -105,11 +111,14 @@ class OutboxServiceTest {
     @Test
     @DisplayName("aggregateId가 없으면 키 없이 발행한다")
     void publishWithoutAggregateIdHasNullKey() {
+        // given
         OutboxEvent event =
                 OutboxEvent.of(null, PostEventType.DELETED, TOPIC, new PostMessage.DeletedDTO(null, null, null));
 
+        // when
         outboxService.publish(event);
 
+        // then
         assertThat(captureSentRecords(1).get(0).key()).isNull();
     }
 

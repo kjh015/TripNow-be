@@ -50,9 +50,11 @@ class AdminMemberControllerTest {
 
     @Test
     @DisplayName("쿼리 파라미터가 검색 조건으로 바인딩되고 정렬 기본값은 가입일 내림차순이다")
-    void getMembers_bindsCondition() throws Exception {
+    void getMembersBindsCondition() throws Exception {
+        // given
         given(adminMemberQueryService.getMembers(any(), any())).willReturn(PageConverter.emptyPageResponse(10));
 
+        // when & then
         mockMvc.perform(get("/v1/admin/members")
                         .param("keyword", "travel")
                         .param("provider", "KAKAO")
@@ -61,7 +63,6 @@ class AdminMemberControllerTest {
                         .param("joinedFrom", "2026-10-01")
                         .param("joinedTo", ""))
                 .andExpect(status().isOk());
-
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(adminMemberQueryService)
                 .getMembers(
@@ -74,9 +75,9 @@ class AdminMemberControllerTest {
 
     @Test
     @DisplayName("없는 권한 값은 400으로 끝나고 조회하지 않는다")
-    void getMembers_rejectsUnknownRole() throws Exception {
+    void getMembersRejectsUnknownRole() throws Exception {
+        // when & then
         mockMvc.perform(get("/v1/admin/members").param("role", "ROLE_NOPE")).andExpect(status().isBadRequest());
-
         verifyNoInteractions(adminMemberQueryService);
     }
 }

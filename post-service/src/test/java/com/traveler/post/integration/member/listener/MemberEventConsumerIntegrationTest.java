@@ -116,6 +116,7 @@ class MemberEventConsumerIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("배치 크기보다 많은 댓글도 모두 지우고 통계를 맞춘다")
     void withdrawnDeletesContentAcrossBatches() throws Exception {
+        // given
         long withdrawn = MEMBER_IDS.incrementAndGet();
         long other = MEMBER_IDS.incrementAndGet();
         Long otherPost = savePost(other);
@@ -125,9 +126,11 @@ class MemberEventConsumerIntegrationTest extends IntegrationTestSupport {
         }
         commentService.createComment(other, new CommentRequest.CreateDTO(otherPost, "남는 댓글", 5));
 
+        // when
         sendWithdrawn(withdrawn, UUID.randomUUID().toString());
         awaitProcessed();
 
+        // then
         assertThat(activeComments(withdrawn)).isZero();
         PostStatsSummary stats = postStatsSlots.summarize(otherPost);
         assertThat(stats.commentCount()).isEqualTo(1);

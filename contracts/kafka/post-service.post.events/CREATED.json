@@ -1,0 +1,19 @@
+{
+  "postId" : 10,
+  "memberId" : 1,
+  "title" : "부산 여행",
+  "content" : "해운대 산책 후기",
+  "category" : "NATURE",
+  "region" : "BUSAN",
+  "travelPlace" : "해운대",
+  "address" : "부산광역시 해운대구",
+  "createdAt" : "2026-10-01T09:00:00.123456Z",
+  "images" : [ {
+    "imageKey" : "posts/10/a.png",
+    "sortOrder" : 0
+  }, {
+    "imageKey" : "posts/10/b.png",
+    "sortOrder" : 1
+  } ],
+  "version" : 3
+}

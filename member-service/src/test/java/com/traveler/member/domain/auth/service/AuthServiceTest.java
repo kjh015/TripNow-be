@@ -82,15 +82,18 @@ class AuthServiceTest {
 
     @Test
     @DisplayName("동시 최초 로그인으로 저장이 중복 키로 실패하면 재조회한 회원으로 토큰을 발급한다")
-    void loginOrSignup_duplicateKey_reloadsMemberAndIssuesTokens() {
+    void loginOrSignupReloadsMemberAndIssuesTokensWhenDuplicateKey() {
+        // given
         Member existing = MemberFixture.kakaoMember(EXISTING_MEMBER_ID);
         given(memberRepository.findByProviderAndProviderIdAndIsDeletedFalse(Provider.KAKAO, KAKAO_PROVIDER_ID))
                 .willReturn(Optional.empty())
                 .willReturn(Optional.of(existing));
         given(socialMemberRegistrar.register(dto)).willThrow(integrityViolation(1062, "23000"));
 
+        // when
         AuthResponse.LoginResult result = authService.loginOrSignup(dto);
 
+        // then
         assertThat(result.loginInfo().memberId()).isEqualTo(EXISTING_MEMBER_ID);
         assertThat(result.tokens().accessToken()).isEqualTo("access-token");
         assertThat(result.tokens().refreshToken()).isEqualTo("refresh-token");
@@ -99,76 +102,85 @@ class AuthServiceTest {
 
     @Test
     @DisplayName("중복 키가 아닌 무결성 위반은 재조회하지 않고 DATABASE_ERROR로 변환한다")
-    void loginOrSignup_otherIntegrityViolation_throwsDatabaseError() {
+    void loginOrSignupThrowsDatabaseErrorWhenOtherIntegrityViolation() {
+        // given
         given(memberRepository.findByProviderAndProviderIdAndIsDeletedFalse(Provider.KAKAO, KAKAO_PROVIDER_ID))
                 .willReturn(Optional.empty());
         // MySQL 1048: Column cannot be null
         given(socialMemberRegistrar.register(dto)).willThrow(integrityViolation(1048, "23000"));
 
+        // when & then
         assertThatThrownBy(() -> authService.loginOrSignup(dto))
-                .isInstanceOf(MemberServiceException.class)
-                .extracting("code")
-                .isEqualTo(ErrorCode.DATABASE_ERROR);
+                .isInstanceOfSatisfying(MemberServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(ErrorCode.DATABASE_ERROR));
         verify(refreshTokenRepository, never()).save(anyLong(), anyString(), anyLong());
     }
 
     @Test
     @DisplayName("기존 회원이 없으면 새로 가입한 회원으로 토큰을 발급한다")
-    void loginOrSignup_newMember_registersAndIssuesTokens() {
+    void loginOrSignupRegistersAndIssuesTokensWhenNewMember() {
+        // given
         Member created = MemberFixture.kakaoMember(8L);
         given(memberRepository.findByProviderAndProviderIdAndIsDeletedFalse(Provider.KAKAO, KAKAO_PROVIDER_ID))
                 .willReturn(Optional.empty());
         given(socialMemberRegistrar.register(dto)).willReturn(created);
 
+        // when
         AuthResponse.LoginResult result = authService.loginOrSignup(dto);
 
+        // then
         assertThat(result.loginInfo().memberId()).isEqualTo(8L);
         verify(refreshTokenRepository).save(eq(8L), anyString(), anyLong());
     }
 
     @Test
-    @DisplayName("탈퇴한 회원의 리프레시 토큰으로 재발급하면 저장된 리프레시 토큰을 지우고 거부한다")
-    void reissue_withdrawnMember_deletesRefreshTokenAndThrows() {
+    @DisplayName("탈퇴한 회원의 리프레시 토큰으로 재발급하면 저장된 리프레시 토큰을 지우고 TOKEN_REISSUE_FAILED로 실패한다")
+    void reissueDeletesRefreshTokenAndThrowsWhenWithdrawnMember() {
+        // given
         givenValidRefreshToken(EXISTING_MEMBER_ID);
         given(memberRepository.findActiveByIdWithRoles(EXISTING_MEMBER_ID)).willReturn(Optional.empty());
 
+        // when & then
         assertThatThrownBy(() -> authService.reissue(REFRESH_TOKEN))
-                .isInstanceOf(MemberServiceException.class)
-                .extracting("code")
-                .isEqualTo(MemberServiceErrorCode.TOKEN_REISSUE_FAILED);
+                .isInstanceOfSatisfying(MemberServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(MemberServiceErrorCode.TOKEN_REISSUE_FAILED));
         verify(refreshTokenRepository).deleteByMemberId(EXISTING_MEMBER_ID);
         verify(refreshTokenRepository, never()).save(anyLong(), anyString(), anyLong());
     }
 
     @Test
     @DisplayName("활성 회원의 리프레시 토큰으로 재발급하면 새 토큰을 발급하고 저장한다")
-    void reissue_activeMember_rotatesTokens() {
+    void reissueRotatesTokensWhenActiveMember() {
+        // given
         givenValidRefreshToken(EXISTING_MEMBER_ID);
         given(memberRepository.findActiveByIdWithRoles(EXISTING_MEMBER_ID))
                 .willReturn(Optional.of(MemberFixture.kakaoMember(EXISTING_MEMBER_ID)));
         given(refreshTokenRepository.findByMemberId(EXISTING_MEMBER_ID))
                 .willReturn(Optional.of(TokenHashUtil.hash(REFRESH_TOKEN)));
 
+        // when
         AuthResponse.LoginResult result = authService.reissue(REFRESH_TOKEN);
 
+        // then
         assertThat(result.tokens().refreshToken()).isEqualTo("refresh-token");
         verify(refreshTokenRepository).save(eq(EXISTING_MEMBER_ID), anyString(), anyLong());
         verify(refreshTokenRepository, never()).deleteByMemberId(anyLong());
     }
 
     @Test
-    @DisplayName("저장된 토큰과 다른 리프레시 토큰으로 재발급하면 재사용 의심 WARN을 남기고 저장된 토큰을 지운다")
-    void reissue_reusedRefreshToken_warnsAndDeletesStoredToken(CapturedOutput output) {
+    @DisplayName("저장된 토큰과 다른 리프레시 토큰으로 재발급하면 재사용 의심 WARN을 남기고 저장된 토큰을 지운 뒤 REFRESH_TOKEN_NOT_FOUND로 실패한다")
+    void reissueWarnsAndDeletesStoredTokenWhenRefreshTokenReused(CapturedOutput output) {
+        // given
         givenValidRefreshToken(EXISTING_MEMBER_ID);
         given(memberRepository.findActiveByIdWithRoles(EXISTING_MEMBER_ID))
                 .willReturn(Optional.of(MemberFixture.kakaoMember(EXISTING_MEMBER_ID)));
         given(refreshTokenRepository.findByMemberId(EXISTING_MEMBER_ID))
                 .willReturn(Optional.of(TokenHashUtil.hash("rotated-newer-refresh-token")));
 
+        // when & then
         assertThatThrownBy(() -> authService.reissue(REFRESH_TOKEN))
-                .isInstanceOf(MemberServiceException.class)
-                .extracting("code")
-                .isEqualTo(MemberServiceErrorCode.REFRESH_TOKEN_NOT_FOUND);
+                .isInstanceOfSatisfying(MemberServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(MemberServiceErrorCode.REFRESH_TOKEN_NOT_FOUND));
         verify(refreshTokenRepository).deleteByMemberId(EXISTING_MEMBER_ID);
         assertThat(output)
                 .contains("WARN")
@@ -179,24 +191,27 @@ class AuthServiceTest {
 
     @Test
     @DisplayName("저장된 리프레시 토큰이 없으면 401 REFRESH_TOKEN_NOT_FOUND이고, 재사용 의심과 구분되는 WARN을 남긴다")
-    void reissue_noStoredRefreshToken_warnsDistinctMessage(CapturedOutput output) {
+    void reissueWarnsDistinctMessageWhenNoStoredRefreshToken(CapturedOutput output) {
+        // given
         givenValidRefreshToken(EXISTING_MEMBER_ID);
         given(memberRepository.findActiveByIdWithRoles(EXISTING_MEMBER_ID))
                 .willReturn(Optional.of(MemberFixture.kakaoMember(EXISTING_MEMBER_ID)));
         given(refreshTokenRepository.findByMemberId(EXISTING_MEMBER_ID)).willReturn(Optional.empty());
 
+        // when & then
         assertThatThrownBy(() -> authService.reissue(REFRESH_TOKEN))
-                .isInstanceOf(MemberServiceException.class)
-                .extracting("code")
-                .isEqualTo(MemberServiceErrorCode.REFRESH_TOKEN_NOT_FOUND);
+                .isInstanceOfSatisfying(MemberServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(MemberServiceErrorCode.REFRESH_TOKEN_NOT_FOUND));
         assertThat(output).contains("저장된 리프레시 토큰 없음").doesNotContain("재사용 의심");
     }
 
     @Test
     @DisplayName("로그아웃은 리프레시 토큰 삭제와 액세스 토큰 블랙리스트 등록을 위임한다")
-    void logout_revokesTokens() {
+    void logoutRevokesTokens() {
+        // when
         authService.logout(EXISTING_MEMBER_ID, "access-token");
 
+        // then
         verify(authTokenRevoker).revokeAll(EXISTING_MEMBER_ID, "access-token");
     }
 

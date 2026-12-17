@@ -34,6 +34,7 @@ dependencies {
     implementation project(':common:api')
     implementation project(':common:support:logging')
     implementation project(':common:support:monitoring')
+    implementation project(':common:support:readiness')
     implementation project(':common:db')
 
     // Web & Lombok & Mysql
@@ -45,13 +46,16 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
+    // ArchUnit (모듈 안 계층 규칙, ArchitectureTest)
+    testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
+
     // Testcontainers (@Tag("integration") 테스트, ./gradlew integrationTest)
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'
     testImplementation 'org.testcontainers:junit-jupiter'
     testImplementation 'org.testcontainers:mysql'
     testImplementation 'org.testcontainers:kafka'
     testImplementation 'org.testcontainers:elasticsearch'
-    testRuntimeOnly 'com.h2database:h2'
+    testImplementation 'org.awaitility:awaitility'
 
     // Eureka
     implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
@@ -79,6 +83,15 @@ dependencies {
 dependencyManagement {
     imports {
         mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
+    }
+}
+
+// Kafka 메시지 계약 파일(저장소 루트 contracts/kafka)을 테스트 클래스패스 kafka/{토픽}/{event-type}.json으로 읽는다
+sourceSets {
+    test {
+        resources {
+            srcDir rootProject.file('contracts')
+        }
     }
 }
 

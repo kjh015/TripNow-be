@@ -69,10 +69,13 @@ class TracingLogCorrelationTest {
     @Test
     @DisplayName("샘플링하지 않는 span이어도 배포 프로필 JSON 로그에 traceId·spanId 필드가 들어간다")
     void writesTraceIdToJsonEvenWhenNotSampled(CapturedOutput output) {
+        // given
         context = run("dev");
 
+        // when
         Span span = logInsideObservation("traced-json-check");
 
+        // then
         assertThat(span.context().sampled()).isFalse();
         DocumentContext json = JsonPath.parse(lineContaining(output, "traced-json-check"));
         assertThat(json.read("$." + MdcKeys.TRACE_ID, String.class))
@@ -84,11 +87,14 @@ class TracingLogCorrelationTest {
     @Test
     @DisplayName("local 프로필 평문 로그에는 [traceId,spanId]가 붙고, span 밖 로그는 비어 있다")
     void writesCorrelationPatternOnLocalProfile(CapturedOutput output) {
+        // given
         context = run("local");
 
+        // when
         Span span = logInsideObservation("traced-plain-check");
         log.info("untraced-plain-check");
 
+        // then
         assertThat(lineContaining(output, "traced-plain-check"))
                 .contains("[" + span.context().traceId() + "," + span.context().spanId() + "]");
         assertThat(lineContaining(output, "untraced-plain-check")).contains("[,]");

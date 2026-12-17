@@ -39,14 +39,17 @@ class PostFeedIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("25건을 10건씩 읽으면 10/10/5건이고 마지막에 hasNext가 false다")
     void readsAllPages() {
+        // given
         // 다른 테스트 문서와 섞이지 않게 테스트마다 지역 값을 따로 쓴다
         String region = uniqueRegion();
         saveAll(region, 25);
 
+        // when
         CursorResponse<PostSearchResponse.SearchDTO> first = feed(region, PostSortType.LATEST, null);
         CursorResponse<PostSearchResponse.SearchDTO> second = feed(region, PostSortType.LATEST, first.nextCursor());
         CursorResponse<PostSearchResponse.SearchDTO> third = feed(region, PostSortType.LATEST, second.nextCursor());
 
+        // then
         assertThat(first.content()).hasSize(10);
         assertThat(first.hasNext()).isTrue();
         assertThat(second.content()).hasSize(10);
@@ -59,14 +62,17 @@ class PostFeedIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("페이지 사이에 새 글이 들어와도 최신순에서 중복·누락이 없다")
     void newDocumentBetweenPagesCausesNoDuplicates() {
+        // given
         String region = uniqueRegion();
         List<Long> savedIds = saveAll(region, 15);
 
+        // when
         CursorResponse<PostSearchResponse.SearchDTO> first = feed(region, PostSortType.LATEST, null);
         save(document(nextId(), region, 15).build());
         refresh();
         CursorResponse<PostSearchResponse.SearchDTO> second = feed(region, PostSortType.LATEST, first.nextCursor());
 
+        // then
         List<Long> read = new ArrayList<>(postIds(first));
         read.addAll(postIds(second));
         assertThat(read).containsExactlyInAnyOrderElementsOf(savedIds);
@@ -76,24 +82,29 @@ class PostFeedIntegrationTest extends IntegrationTestSupport {
     @EnumSource(PostSortType.class)
     @DisplayName("모든 정렬에서 동점 문서가 많아도 cursor로 끝까지 읽으면 전체를 한 번씩 읽는다")
     void cursorRoundTripForEverySort(PostSortType sort) {
+        // given
         String region = uniqueRegion();
         List<Long> savedIds = saveAll(region, 7);
 
+        // when & then
         assertThat(readAll(region, sort, Sort.Direction.DESC)).containsExactlyInAnyOrderElementsOf(savedIds);
     }
 
     @Test
     @DisplayName("오름차순도 값이 작은 글부터 끝까지 읽는다")
     void ascendingDirection() {
+        // given
         String region = uniqueRegion();
         List<Long> savedIds = saveAll(region, 7);
 
+        // when & then
         assertThat(readAll(region, PostSortType.VIEW_COUNT, Sort.Direction.ASC)).containsExactlyElementsOf(savedIds);
     }
 
     @Test
     @DisplayName("정렬 필드가 없는 예전 문서가 있어도 cursor가 끊기지 않는다")
     void documentWithoutSortField() {
+        // given
         String region = uniqueRegion();
         List<Long> savedIds = new ArrayList<>(saveAll(region, 3));
         long legacyId = nextId();
@@ -101,6 +112,7 @@ class PostFeedIntegrationTest extends IntegrationTestSupport {
         savedIds.add(legacyId);
         refresh();
 
+        // when & then
         assertThat(readAll(region, PostSortType.POPULAR, Sort.Direction.DESC))
                 .containsExactlyInAnyOrderElementsOf(savedIds);
     }
@@ -108,6 +120,7 @@ class PostFeedIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("정확도순은 키워드 점수가 높은 글이 먼저 나온다")
     void accuracySortsByScore() {
+        // given
         String region = uniqueRegion();
         long weakId = nextId();
         long strongId = nextId();
@@ -115,24 +128,28 @@ class PostFeedIntegrationTest extends IntegrationTestSupport {
         save(document(strongId, region, 1).title("경주 경주").content("경주").build());
         refresh();
 
+        // when
         CursorResponse<PostSearchResponse.SearchDTO> result = queryService.getFeed(PostSearchRequest.FeedDTO.builder()
                 .keyword("경주")
                 .region(region)
                 .sort(PostSortType.ACCURACY)
                 .build());
 
+        // then
         assertThat(postIds(result)).containsExactly(strongId, weakId);
     }
 
     @Test
     @DisplayName("다른 정렬의 cursor는 400 예외로 거부한다")
     void rejectsCursorOfOtherSort() {
+        // given
         String region = uniqueRegion();
         saveAll(region, 3);
         String cursor = queryService
                 .getFeed(request(region, PostSortType.LATEST, Sort.Direction.DESC, null, 1))
                 .nextCursor();
 
+        // when & then
         assertThatThrownBy(() ->
                         queryService.getFeed(request(region, PostSortType.POPULAR, Sort.Direction.DESC, cursor, 1)))
                 .isInstanceOf(SearchServiceException.class);

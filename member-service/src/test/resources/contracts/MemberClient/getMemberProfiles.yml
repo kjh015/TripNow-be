@@ -1,0 +1,25 @@
+description: 회원 ID 여러 개로 공개 프로필 목록을 조회한다
+request:
+  method: GET
+  url: /v1/members
+  queryParameters:
+    memberIds: [2, 3]
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    success: true
+    code: COMMON200_1
+    message: 요청이 정상적으로 처리되었습니다.
+    result:
+      - memberId: 2
+        nickname: 제주도여행자
+        gender: FEMALE
+        birthDate: "1998-11-20"
+        age: 28
+      - memberId: 3
+        nickname: 부산여행자
+        gender: MALE
+        birthDate: "1990-01-15"
+        age: 36

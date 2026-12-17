@@ -46,12 +46,15 @@ class PostSearchFacadeTest {
     @Test
     @DisplayName("검색 결과의 작성자 ID를 모아 한 번에 닉네임을 조회하고, 게시글마다 작성자 닉네임을 붙인다")
     void searchCombinesNicknames() {
+        // given
         given(postSearchClientAdapter.search(any())).willReturn(page(post(1L, 10L), post(2L, 20L), post(3L, 10L)));
         given(memberClientAdapter.getNicknameMap(Set.of(10L, 20L)))
                 .willReturn(Map.of(10L, "여행자", 20L, MemberClientAdapter.DEFAULT_NICKNAME));
 
+        // when
         PageResponse<PostSearchResponse.ListDTO> result = facade.search(searchRequest());
 
+        // then
         verify(memberClientAdapter).getNicknameMap(Set.of(10L, 20L));
         assertThat(result.content())
                 .extracting(PostSearchResponse.ListDTO::postId, PostSearchResponse.ListDTO::memberNickname)
@@ -66,22 +69,27 @@ class PostSearchFacadeTest {
     @Test
     @DisplayName("검색 결과가 비어 있어도 빈 페이지를 돌려준다")
     void emptySearch() {
+        // given
         given(postSearchClientAdapter.search(any())).willReturn(page());
         given(memberClientAdapter.getNicknameMap(Set.of())).willReturn(Map.of());
 
+        // when & then
         assertThat(facade.search(searchRequest()).content()).isEmpty();
     }
 
     @Test
     @DisplayName("피드도 작성자 닉네임을 붙이고 cursor 값을 그대로 돌려준다")
     void feedCombinesNicknames() {
+        // given
         given(postSearchClientAdapter.getFeed(any()))
                 .willReturn(new CursorResponse<>(List.of(post(1L, 10L), post(2L, 20L)), "next", true));
         given(memberClientAdapter.getNicknameMap(Set.of(10L, 20L))).willReturn(Map.of(10L, "여행자", 20L, "산책가"));
 
+        // when
         CursorResponse<PostSearchResponse.ListDTO> result =
                 facade.getFeed(PostSearchRequest.FeedDTO.builder().build());
 
+        // then
         assertThat(result.content())
                 .extracting(PostSearchResponse.ListDTO::postId, PostSearchResponse.ListDTO::memberNickname)
                 .containsExactly(tuple(1L, "여행자"), tuple(2L, "산책가"));

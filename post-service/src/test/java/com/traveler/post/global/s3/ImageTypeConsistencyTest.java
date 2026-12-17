@@ -51,20 +51,17 @@ class ImageTypeConsistencyTest {
     }
 
     @Test
-    @DisplayName("gif는 세 계층 모두에서 거부된다")
+    @DisplayName("gif는 세 계층 모두에서 거부되고, 서비스는 S3_INVALID_FILE_EXTENSION·S3_INVALID_CONTENT_TYPE으로 실패한다")
     void gifRejectedEverywhere() {
+        // when & then
         assertThat(validator.isValid("image/gif", null)).isFalse();
-
         assertThatThrownBy(() -> postImageService.getPresignedUrl(1L, "photo.gif", "image/gif"))
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.S3_INVALID_FILE_EXTENSION);
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.S3_INVALID_FILE_EXTENSION));
         verifyNoInteractions(s3Service);
-
         assertThatThrownBy(() -> realS3Service.generatePresignedUrl("posts/1/a.gif", "image/gif"))
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.S3_INVALID_CONTENT_TYPE);
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.S3_INVALID_CONTENT_TYPE));
     }
 
     @ParameterizedTest
@@ -81,11 +78,11 @@ class ImageTypeConsistencyTest {
     }
 
     @Test
-    @DisplayName("확장자와 MIME 타입이 짝이 맞지 않으면 거부된다")
+    @DisplayName("확장자와 MIME 타입이 짝이 맞지 않으면 S3_INVALID_FILE_TYPE으로 실패한다")
     void mismatchedExtensionAndContentTypeRejected() {
+        // when & then
         assertThatThrownBy(() -> postImageService.getPresignedUrl(1L, "photo.png", "image/jpeg"))
-                .isInstanceOf(PostServiceException.class)
-                .extracting("code")
-                .isEqualTo(PostServiceErrorCode.S3_INVALID_FILE_TYPE);
+                .isInstanceOfSatisfying(PostServiceException.class, e -> assertThat(e.getCode())
+                        .isEqualTo(PostServiceErrorCode.S3_INVALID_FILE_TYPE));
     }
 }
