@@ -56,13 +56,33 @@
 
 웹 서버에 쌓이는 방문 기록을 수집해 **Format → Filter → Dedup → Sink**의 4단계로 정제하고, Elasticsearch와 S3에 나눠 저장합니다. 정제 규칙은 재배포 없이 관리자 화면에서 바꿀 수 있습니다.
 
+<p align="center">
+
+  <img width="1897" height="741" alt="대시보드1-1" src="https://github.com/user-attachments/assets/e72f93b8-7977-41d4-9e0b-2bd7ee31fdff" />
+  <br/>
+  <sub>Kibana 행동 로그 대시보드</sub>
+</p>
+
+
 ### 실시간 인기 여행지 집계
 
 좋아요 · 댓글 · 조회수 · 평균 별점을 가중합한 **인기도 점수**로 게시글 · 카테고리 · 지역별 순위를 **10초 주기**로 집계합니다. 집계 결과는 Redis Pub/Sub을 거쳐 **SSE**로 브라우저에 바로 전달됩니다.
 
+<p align="center">
+  <img width="1307" height="797" alt="1-ranking" src="https://github.com/user-attachments/assets/97eb429f-5117-4501-bc98-ce6e7dd45d08" />
+  <br/>
+  <sub>실시간 인기 여행지 순위 화면</sub>
+</p>
+
 ### 여행지 공유 커뮤니티
 
 여행 경험을 게시글로 공유하고 별점이 있는 댓글과 좋아요를 남길 수 있습니다. 제목 · 본문 · 여행지 통합 검색과 자동완성, 카테고리 · 지역 필터를 제공하며, 카카오 소셜 로그인을 지원합니다.
+
+<p align="center">
+  <img width="1260" height="902" alt="02_post_detail" src="https://github.com/user-attachments/assets/076e72a9-021c-4660-b89a-d09036040353" />
+  <br/>
+  <sub>게시글 상세 화면</sub>
+</p>
 
 <br/>
 
@@ -70,7 +90,11 @@
 
 ## 🏗️ 시스템 아키텍처
 
-<img width="1790" height="920" alt="시스템 아키텍처" src="https://github.com/user-attachments/assets/c30942f4-5f1e-44f2-8f8e-060a7d1a7dc5" />
+<p align="center">
+  <img width="5370" height="2760" alt="시스템 아키텍처" src="https://github.com/user-attachments/assets/8be5967f-c004-4a39-84d7-838015a3c1ad" />
+  <br/>
+  <sub>전체 시스템 구성</sub>
+</p>
 
 > **📝 설계 기록**
 >
@@ -119,6 +143,7 @@
 
 ### 🐳 ECS
 
+
 앱 EC2를 ECS 컨테이너 인스턴스로 등록하고, **7개 Spring 서비스를 각각 ECS 서비스로 운영**합니다.
 
 ```
@@ -149,8 +174,12 @@ GitHub Actions → ECR 이미지 푸시 → 태스크 정의 갱신 → 배포
 ## 🏗️ 데이터 흐름 아키텍처
 
 ### 📝 게시글 CQRS
+<p align="center">
+  <img width="2565" height="1326" alt="CQRS" src="https://github.com/user-attachments/assets/e41600f2-bed7-4a77-ac55-c5e932e85e74" />
+  <br/>
+  <sub>게시글 CQRS 흐름</sub>
+</p>
 
-<img width="855" height="442" alt="CQRS" src="https://github.com/user-attachments/assets/1af6eb22-5d4b-44e5-a186-f8cb5c110bb1" />
 
 `post-service`는 MySQL에 원본 데이터를 저장하고 변경 이벤트를 Kafka로 발행합니다. `search-service`는 이벤트를 구독해 Elasticsearch 읽기 모델을 갱신합니다.
 
@@ -168,8 +197,12 @@ GitHub Actions → ECR 이미지 푸시 → 태스크 정의 갱신 → 배포
 <br/>
 
 ### 📈 사용자 행동 로그 파이프라인
+<p align="center">
+  <img width="6306" height="1416" alt="UserActivity" src="https://github.com/user-attachments/assets/53013cf6-4fdc-49db-9b9f-7db4f8b0b632" />
+  <br/>
+  <sub>행동 로그 수집 · 정제 · 저장 · 서빙 흐름</sub>
+</p>
 
-<img width="2102" height="472" alt="UserActivity" src="https://github.com/user-attachments/assets/30cc0d44-4a4f-44e2-9e6f-dc5cfc549f6d" />
 
 1. **수집** — 브라우저의 Matomo Tracker가 전송하는 추적 요청을 Nginx가 수신합니다. Fluentd는 Nginx 액세스 로그를 테일링해 Kafka로 발행합니다.
 2. **정제** — `user-activity-service`가 Format → Filter → Dedup → Sink 4단계 정제 프로세스로 로그를 처리합니다. 정제 규칙은 MySQL에서 관리합니다.
