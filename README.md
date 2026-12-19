@@ -57,7 +57,6 @@
 웹 서버에 쌓이는 방문 기록을 수집해 **Format → Filter → Dedup → Sink**의 4단계로 정제하고, Elasticsearch와 S3에 나눠 저장합니다. 정제 규칙은 재배포 없이 관리자 화면에서 바꿀 수 있습니다.
 
 <p align="center">
-
   <img width="1897" height="741" alt="대시보드1-1" src="https://github.com/user-attachments/assets/e72f93b8-7977-41d4-9e0b-2bd7ee31fdff" />
   <br/>
   <sub>Kibana 행동 로그 대시보드</sub>
@@ -74,6 +73,10 @@
   <sub>실시간 인기 여행지 순위 화면</sub>
 </p>
 
+> **📝 설계 기록**
+>
+> <a href="https://impossible-scraper-904.notion.site/41bdd40f05d781fc9e0ef63d67257f14"><img src="https://img.shields.io/badge/Search_Service_--_Ranking-2F3437?style=flat-square&logo=notion&logoColor=white" alt="Search Service - Ranking"></a>
+
 ### 여행지 공유 커뮤니티
 
 여행 경험을 게시글로 공유하고 별점이 있는 댓글과 좋아요를 남길 수 있습니다. 제목 · 본문 · 여행지 통합 검색과 자동완성, 카테고리 · 지역 필터를 제공하며, 카카오 소셜 로그인을 지원합니다.
@@ -83,6 +86,10 @@
   <br/>
   <sub>게시글 상세 화면</sub>
 </p>
+
+> **📝 설계 기록**
+>
+> <a href="https://impossible-scraper-904.notion.site/41bdd40f05d781b7a80ef815cd3b9328"><img src="https://img.shields.io/badge/Post_Service_--_Pre--signed_URL-2F3437?style=flat-square&logo=notion&logoColor=white" alt="Post Service - Pre-signed URL"></a> <a href="https://impossible-scraper-904.notion.site/422dd40f05d781edaa62ca7e8aabb231"><img src="https://img.shields.io/badge/Member_Service_--_JWT-2F3437?style=flat-square&logo=notion&logoColor=white" alt="Member Service - JWT"></a> <a href="https://impossible-scraper-904.notion.site/422dd40f05d781389e33ed2527342fe5"><img src="https://img.shields.io/badge/Member_Service_--_OAuth_2.0_%EC%86%8C%EC%85%9C_%EB%A1%9C%EA%B7%B8%EC%9D%B8-2F3437?style=flat-square&logo=notion&logoColor=white" alt="Member Service - OAuth 2.0 소셜 로그인"></a><a href="https://impossible-scraper-904.notion.site/41bdd40f05d781998eaaca5c434cdd11"><img src="https://img.shields.io/badge/Search_Service_--_Elasticsearch-2F3437?style=flat-square&logo=notion&logoColor=white" alt="Search Service - Elasticsearch"></a> 
 
 <br/>
 
